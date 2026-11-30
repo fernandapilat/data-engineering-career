@@ -13,8 +13,8 @@ Below is the repository structure along with a breakdown of what you will find i
 data-engineering-career/
 └── level-1-foundations/
     ├── architecture/
-    │   ├── foundations.md
-    │   └── modern-architectures.md
+    │   ├── foundations
+    │   └── modern-architectures
     ├── cloud/
     │   └── terraform/
     ├── databases/
