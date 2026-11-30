@@ -484,3 +484,112 @@
 * **Benefits & Intentional Exceptions:**
   * **Core Gains:** Lower storage and compute costs, reduced synchronization drift across copies, and faster analytical turnaround.
   * **Justified Replication:** Selective replication/consolidation remains appropriate when strict SLA performance or enterprise governance requirements demand pre-modeled warehouse structures—provided it is planned and controlled.
+
+## 6: Semantic Layer, Analytical Consumption, and Governance
+
+### 6.1 The Semantic Layer in Data Architecture
+* **Problem Solved by the Semantic Layer:**
+  * Even when data is structured in a Data Warehouse or Lakehouse, schemas and joins often reflect technical storage rather than business language.
+  * When analysts or teams write metric formulas independently (e.g., revenue, average order ticket, default rate), conflicting definitions produce contradictory numbers across reports.
+* **Core Concept & Building Blocks:**
+  * Sits between analytical storage (`Data Warehouse` and `Lakehouse`) and consumption tools (`BI`, dashboards, notebooks/data science), translating business concepts into underlying technical queries.
+  * **Business Metrics:** Standardized formulas and official KPI definitions (e.g., total revenue, order count, average ticket, cancellation rate, delinquency rate).
+  * **Dimensions:** Analytical slices/axes (e.g., customer, product, product category, city, time period) exposed in an intuitive business structure.
+* **Centralized Semantic Layer vs. BI-Embedded Logic:**
+  * Historically, semantic logic lived inside individual BI tools (`Power BI`, `Tableau`, `Looker`), which works with few tools/teams but risks metric drift when multiple BI platforms and Python/Data Science workflows query the same data.
+  * A **centralized semantic layer** decouples metric and dimension definitions from any single visualization tool, establishing one consistent business vocabulary across consumers.
+  * **Example Tooling:** `dbt Semantic Layer`, `Cube.dev`, `AtScale`, `Transform.co`, `MetricFlow`, and `LookML`.
+* **Minishop Consumption Flow:**
+  * BI and analytical consumption sit on top of both the `Data Warehouse` and `Lakehouse`, mediated by the semantic layer so reports query standardized business concepts while the layer resolves underlying data sources.
+
+### 6.2 Analytical Consumption Through the Semantic Layer
+* **Practical Case Study — Metric Ambiguity in Minishop:**
+  * Two analysts build executive dashboards titled *"Faturamento do MiniShop"* in Power BI by querying the PostgreSQL Data Warehouse directly:
+    * **Commercial Team:** Queries `SUM(VALOR_TOTAL)` from `FAT01_PEDIDOS` (confirmed order value).
+    * **Finance Team:** Queries `SUM(VALOR_RECEBER)` from `FAT03_RECEBIMENTOS` (cash receipts/receivables).
+  * **Root Cause:** The discrepancy is semantic rather than technical—both definitions are valid in their respective business contexts, yet sharing the same metric label produces conflicting numbers and undermines executive trust in the data platform.
+* **Centralized Resolution via Semantic Layer (e.g., `Cube`):**
+  * Separates and standardizes official business metrics centrally so BI tools consume pre-defined business measures instead of raw SQL over physical tables:
+    * **`Faturamento do Minishop`:** `SUM(valor_total)` sourced from `FAT01`.
+    * **`Entrada no caixa do Minishop`:** `SUM(valor_receber)` sourced from `FAT03`.
+* **Operational & Analytical Impact:**
+  * Analysts connect BI tools directly to the semantic layer and select governed metrics without needing to know underlying physical table structures (`DW` vs. `Lakehouse`).
+  * Eliminates contradictory KPI definitions across departments, strengthens governance, and preserves trust in analytical reporting.
+
+### 6.3 Data Governance in Modern Data Platforms
+* **Purpose & Transversal Role:**
+  * Operates as a cross-cutting layer across `OLTP`, `Data Lake`, `Lakehouse`, `Data Warehouse`, and the `Semantic Layer`—documenting, tracking, and controlling data usage so growing multi-team platforms remain trustworthy, discoverable, and consistent.
+* **Three Pillars of Data Governance:**
+  1. **Data Catalog:**
+     * Acts as a searchable inventory of tables, datasets, semantic metrics, and data owners.
+     * Documents schemas, primary keys, data types, nullability/mandatory constraints, business descriptions, and links between physical fields and semantic metrics (e.g., mapping `valor_total` to Minishop's official revenue metric).
+  2. **Data Lineage:**
+     * Traces the end-to-end lifecycle of data—from source extraction (`OLTP` -> `EL` -> `Data Lake`) through transformations (`ETL`) into warehouse facts (`FATO03_RECEBIMENTOS`), semantic metrics (`Entrada no caixa do Minishop`), and downstream executive dashboards.
+     * Supports root-cause debugging and impact analysis before modifying schemas or business rules.
+  3. **Data Quality:**
+     * Enforces automated validation rules inside pipelines before loading target tables (e.g., checking for negative order amounts, duplicate orders, or orphan customer foreign keys before committing records into `FATO03`).
+     * Supports quarantine/error-logging workflows so invalid records do not corrupt BI reports.
+* **Representative Tooling:**
+  * `DataHub`, `Amundsen`, `Atlan`, and `Alation` for metadata cataloging, discovery, and lineage tracking.
+
+### 6.4 Supplemental Reading: Data-to-BI Integration Strategies
+* **Integration Context:**
+  * BI platforms (`Power BI`, `Tableau`, etc.) typically connect to analytical storage (`Data Warehouse` or `Lakehouse`) via SQL engines, requiring standardized abstractions so metrics stay uniform across teams and visualization tools.
+* **Abstraction Mechanisms (SQL Views & Semantic Bridges):**
+  * Creating database **views** encapsulates joins and business aggregations behind a single business-friendly interface, preventing teams from rewriting metric formulas independently:
+    ```sql
+    CREATE VIEW vw_indicadores AS
+    SELECT 
+        cliente_id,
+        SUM(valor_pedido) AS faturamento_total,
+        AVG(valor_pedido) AS ticket_medio
+    FROM pedidos
+    GROUP BY cliente_id;
+    ```
+* **Benefits & Architectural Trade-Offs:**
+  * **Benefits:** Cross-tool KPI consistency, simplified self-service querying for business analysts, and centralized metric maintenance.
+  * **Challenges:** Requires disciplined governance and lifecycle upkeep so views and semantic abstractions stay aligned as upstream sources and business rules evolve.
+
+```mermaid
+flowchart LR
+    subgraph IaC["⚙️ Infrastructure as Code (Terraform)"]
+        direction TB
+        TF["main.tf<br/>Provisions Buckets & Datasets"]
+    end
+
+    subgraph Ingestion["1. Source & Ingestion"]
+        OLTP[("🗄️ OLTP Systems / APIs<br/>(Transactional Data)")]
+    end
+
+    subgraph Storage["2. Storage & Medallion Layers (GCP)"]
+        direction LR
+        GCS["🪣 Google Cloud Storage<br/><b>Bronze Layer (Raw)</b><br/>Parquet / Avro / JSON"]
+        BQ_S[("❄️ BigQuery<br/><b>Silver Layer</b><br/>Cleaned & Standardized")]
+        BQ_G[("⭐ BigQuery<br/><b>Gold Layer</b><br/>Star Schema: Facts & Dimensions")]
+    end
+
+    subgraph Transform["3. Transformation & Semantics (dbt)"]
+        DBT["🛠️ dbt Core<br/>SQL Models & Data Tests"]
+        SEM["📐 Semantic Layer<br/>Unified Metrics (MetricFlow)"]
+    end
+
+    subgraph Consumption["4. Consumption"]
+        BI["📊 BI & Analytics<br/>(Power BI / Looker)"]
+    end
+
+    subgraph CrossCutting["🛡️ Cross-Cutting Layers"]
+        direction TB
+        ORCH["⏱️ Apache Airflow<br/>Orchestration & Scheduling"]
+        GOV["🔐 Data Governance<br/>Metadata, Lineage, Catalog & IAM"]
+    end
+
+    TF -.->|Provisions resources| Storage
+    OLTP -->|Extraction| GCS
+    GCS -->|Load| BQ_S
+    BQ_S --> DBT --> BQ_G
+    BQ_G --> SEM --> BI
+    ORCH -.->|Coordinates pipelines| Ingestion
+    ORCH -.->|Triggers models| DBT
+    GOV -.->|Tracks lineage, access & schemas| Storage
+    GOV -.->|Enforces policies & metrics| Transform
+```
