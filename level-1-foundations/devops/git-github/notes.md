@@ -1,0 +1,214 @@
+# DevOps: Working with Repositories on GitHub
+
+## 1. Course Overview & Case Study Setup
+
+### 1.1 Course Scope & Objectives
+* **Focus:** Applying `Git` and `GitHub` workflows within a DevOps lifecycle.
+* **Core Topics Covered:**
+  * **Version Control & Branching:** Managing branches and resolving merge conflicts.
+  * **Collaboration & Code Review:** Structuring `Issues` and `Pull Requests (PRs)`.
+  * **Continuous Integration (CI):** Automating validation workflows using `GitHub Actions`.
+  * **Repository Security:** Automating dependency vulnerability checks and updates with `Dependabot`.
+* **Case Study:** **All Books** — an e-commerce platform specializing in book sales, using its back-end API repository as the practical environment.
+
+### 1.2 Environment Setup: Git Installation & GitHub Identity
+* **Git Installation by OS:**
+  * **Windows:** Download the `64-bit Git for Windows Setup` (`.exe`) installer and complete setup with default options.
+  * **Linux:** Install via the distribution's native package manager (e.g., `apt`, `dnf`).
+  * **macOS:** Install via Homebrew (`brew install git`) after adding Homebrew to the shell `PATH` in `~/.zprofile`.
+  * **Verification:** Confirm installation with `git --version`.
+* **Local Git Identity Configuration:**
+  * Link local commits to your GitHub account using global configuration flags:
+    ```bash
+    git config --global user.name "Your Name"
+    git config --global user.email "your.email@example.com"
+    ```
+
+### 1.3 Course Project Setup: All Books API
+* **Prerequisites:**
+  * `Git` installed, GitHub account created, and local `user.name` / `user.email` configured.
+  * `Node.js` (including `npm`) installed locally to run JavaScript/Node commands.
+* **Project Setup & Execution:**
+  * Download and extract the starter `.zip` archive of the **All Books** API project, then open the folder in an IDE (such as `VSCode`).
+  * Install project dependencies:
+    ```bash
+    npm install
+    ```
+  * Start the API application:
+    ```bash
+    npm run start
+    ```
+
+### 1.4 Initializing a Local Git Repository & Connecting to GitHub
+* **Git vs. GitHub:**
+  * **Git:** Distributed version control system that tracks code changes locally.
+  * **GitHub:** Web-based hosting platform built on top of Git for remote storage, sharing, and team collaboration.
+* **Project Structure (`allbooks`):**
+  * Contains `src/` (`config/`, `data/`, `middleware/`, `routes/`, `services/`), `server.js`, `package.json`, `package-lock.json`, `.gitignore`, and `README.md`.
+* **Workflow to Initialize & Link a Remote Repository:**
+  1. **Create Remote Repository on GitHub:** Create a new repository (e.g., `allbooks`) via **Your Repositories → New** and copy its HTTPS URL.
+  2. **Initialize Local Repository:** Creates the hidden `.git` tracking directory in the project root:
+     ```bash
+     git init
+     ```
+  3. **Rename Default Branch to `main`:**
+     ```bash
+     git branch -M main
+     ```
+  4. **Link Local Repository to Remote (`origin`):**
+     ```bash
+     git remote add origin [https://github.com/](https://github.com/)<username>/allbooks.git
+     ```
+  5. **Verify Remote Connection:** Lists configured remote aliases (`origin`):
+     ```bash
+     git remote
+     ```
+* **Key Takeaway:**
+  * Linking `origin` establishes the connection between the local project and GitHub, though files remain local until staged, committed, and pushed.
+
+### 1.5 Staging, Committing, and Pushing Changes to GitHub
+* **File Tracking Status:**
+  * Newly created or copied project files appear as **Untracked (`U`)** until added to Git's staging area.
+  * Inspect current working directory and staging state:
+    ```bash
+    git status
+    ```
+* **Core Commit & Push Workflow:**
+  1. **Stage Files (`git add`):**
+     * Stage individual files (`git add README.md`) or stage all modified/untracked files at once:
+       ```bash
+       git add .
+       ```
+  2. **Record a Snapshot (`git commit`):**
+     * Save staged changes to the local repository history with a descriptive message:
+       ```bash
+       git commit -m "Adiciona projeto inicial"
+       ```
+  3. **Inspect Commit History (`git log`):**
+     * View commit hashes, authors, timestamps, and messages on the active branch (`HEAD -> main`):
+       ```bash
+       git log
+       ```
+  4. **Publish to Remote Repository (`git push`):**
+     * Upload local commits from `main` to the remote `origin` repository on GitHub:
+       ```bash
+       git push origin main
+       ```
+### 1.6 Supplemental Reading: Commit Message Best Practices
+* **Purpose:**
+  * Commit messages document the project's change history so collaborators (and future maintainers) understand *what* changed and *why* without needing external context.
+* **Key Guidelines:**
+  * **Keep Subject Lines Concise:** Limit the first line to **72 characters**; if extra context is needed, leave a blank line before adding a detailed body.
+  * **Start with an Action Verb (Infinitive/Imperative):** Begin with a clear action verb describing the change (e.g., *"Adicionar"*, *"Corrigir"*, *"Atualizar"* / *"Add"*, *"Fix"*, *"Update"*).
+  * **Focus on Intent Over Low-Level Implementation:** Keep messages readable and descriptive without stuffing complex technical details that belong in code comments or documentation.
+
+
+### 1.7 Supplemental Reading: Understanding `.gitignore`
+* **Purpose:**
+  * Prevents Git from tracking or committing temporary files, build artifacts, log files, or local environment configuration files (such as `.env` secrets or local credentials).
+* **Syntax & Pattern Rules:**
+  * Lines starting with `#` are comments.
+  * Each rule line defines a pattern—matching exact file/directory names or wildcards/extensions (e.g., `*.tmp`, `*.log`, `.env`):
+    ```gitignore
+    # Comments start with a hash (#)
+
+    # Ignore temporary files
+    *.tmp
+
+    # Ignore log files
+    *.log
+
+    # Ignore environment-specific configuration files
+    .env
+    ```
+* **Template Generation:**
+  * Tools like `gitignore.io` generate baseline `.gitignore` templates tailored to specific languages, frameworks, and environments.
+
+### 1.8 Pulling Remote Changes to the Local Repository
+* **Remote-to-Local Sync Scenario:**
+  * When a teammate commits changes directly on GitHub (or through another clone), the local repository falls behind `origin/main` until fetched and merged locally.
+* **Pulling Changes (`git pull`):**
+  * Downloads remote commits from `origin` on branch `main` and integrates them into the local working tree and commit history:
+    ```bash
+    git pull origin main
+    ```
+  * Run `git log` afterward to verify that the remote commits now appear in local history and inspect the updated working files (e.g., `README.md`).
+* **Standard Push / Pull Collaboration Loop:**
+  * **Push (`git push origin main`):** Publish local commits from your machine to the remote GitHub repository.
+  * **Pull (`git pull origin main`):** Fetch and integrate remote updates from GitHub back into your local repository to keep both environments synchronized.
+
+## 2. Working with Branches
+
+### 2.1 Creating a Branch & Pushing Changes to GitHub
+* **Why Branches Matter:**
+  * Branches create isolated lines of development so new features, experiments, or tests do not destabilize the `main` branch (which typically holds production-ready code).
+* **Inspecting & Creating Branches:**
+  * List local branches and highlight the active one:
+    ```bash
+    git branch
+    ```
+  * Create a new branch and switch to it immediately (e.g., `testes` for adding test files):
+    ```bash
+    git checkout -b testes
+    ```
+* **Adding Tests, Committing & Pushing a New Branch:**
+  1. Add test files (such as `src/test/` and `src/data/teste.json`) and run the test suite to verify behavior:
+     ```bash
+     npm test
+     ```
+  2. Stage, commit, and push the new branch to `origin`:
+     ```bash
+     git add .
+     git commit -m "Adiciona testes"
+     git push origin testes
+     ```
+  3. On GitHub, switch branches using the branch selector (`main` → `testes`) to inspect the pushed files in isolation.
+
+### 2.2 Merging Branches & Deleting Merged Branches
+* **Merging a Branch into `main`:**
+  * **Merge:** Integrates commits and changes from a source branch into a target branch (such as merging `testes` back into `main` once tests pass).
+  1. Switch to the target branch (`main`):
+     ```bash
+     git checkout main
+     ```
+  2. Merge the source branch (`testes`) into `main`:
+     ```bash
+     git merge testes
+     ```
+  3. Inspect history (`git log`) and working files (e.g., `src/test/`) to confirm integration, then push the updated `main` branch to GitHub:
+     ```bash
+     git push origin main
+     ```
+* **Cleaning Up Obsolete Branches:**
+  * Deleting finished branches locally and remotely keeps repositories organized and avoids stale branches.
+  * Delete the branch locally:
+    ```bash
+    git branch -D testes
+    ```
+  * Delete the remote branch on `origin`:
+    ```bash
+    git push origin testes --delete
+    ```
+
+### 2.3 Branching Strategies: GitFlow vs. Trunk Based Development
+* **GitFlow Model:**
+  * Designed for larger teams and complex software lifecycles with structured branch roles.
+  * **Long-Lived Branches:**
+    * `main`: Holds production-ready, stable code; releases are typically marked with version tags (e.g., `0.1`, `1.0`).
+    * `develop`: Serves as the integration base for ongoing development and new branches.
+  * **Short-Lived Supporting Branches:**
+    * **Feature branches:** Created from `develop` to build isolated features in parallel (e.g., book review image upload in All Books), then merged back into `develop`.
+    * **Release branches:** Created from `develop` to run final stabilization/testing before shipping; fixes loop back to `develop` and updates `release`, then merge into `main` (and `develop`).
+    * **Hotfix branches:** Created from `main` strictly for critical production bugs blocking users (such as database access or security failures), merged back into both `main` and `develop`.
+* **Trunk Based Development:**
+  * Centers development around a single main branch (`main` / trunk), with occasional very short-lived branches when needed.
+  * Well suited to smaller teams or projects and pairs closely with **Continuous Integration (CI)** and **Continuous Deployment (CD)**.
+  * Relies on a strong automated test suite on every integration so `main` stays stable and deployable at all times.
+* **GitFlow vs. Trunk Based Comparison:**
+
+| Aspect | GitFlow | Trunk Based Development |
+| :--- | :--- | :--- |
+| **Team / Project Scale** | Larger teams, complex release cycles | Smaller teams, faster continuous delivery |
+| **Main Integration Flow** | `feature` → `develop` → `release` → `main` | Direct integration to `main` (with short-lived branches) |
+| **Critical Production Fixes** | Dedicated `hotfix` branch merged into `main` & `develop` | Fast fix integrated directly into `main` with test coverage |
+| **Testing & Automation** | Heavy validation on `release` branches | Automated tests run continuously on every change to `main` |
