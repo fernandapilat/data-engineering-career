@@ -1,73 +1,77 @@
-# AllBooks
+# Project AllBooks
 
-O AllBooks é uma loja virtual que vende livros da Casa do Código. 
-É um MVP que tá só começando e ainda tem muitas funcionalidades novas para serem desenvolvidas.
+AllBooks is an online bookstore MVP selling Casa do Código books. The project is in early development, with new features planned for upcoming iterations.
 
-# JSONServer + JWT Auth
+## JSONServer + JWT Auth
 
-Essa é ma API Rest mockada, utilizando json-server e JWT.
+This is a mock REST API built with `json-server` and JWT authentication.
 
-## 🛠️ Instalação
+### Installation
 
 ```bash
-$ npm install
-$ npm run start-auth
+npm install
+npm run start-auth
 ```
-## 🛠️ Como se registrar?
 
-Você pode fazer isso efetuando uma requisição post para:
+### Running Tests
 
+```bash
+npm test
 ```
+
+### User Registration
+
+Send a `POST` request to:
+
+```http
 POST http://localhost:8000/public/registrar
 ```
 
-Com os seguintes dados:
+Request body:
 
-
-```
+```json
 {
-    "nome": "vinicios neves",
-    "email": "vinicios@alura.com.br",
-    "senha": "123456",
-    "endereco": "Rua Vergueiro, 3185",
-    "complemento": "Vila Mariana",
-    "cep": "04101-300"
+  "nome": "vinicios neves",
+  "email": "vinicios@alura.com.br",
+  "senha": "123456",
+  "endereco": "Rua Vergueiro, 3185",
+  "complemento": "Vila Mariana",
+  "cep": "04101-300"
 }
 ```
 
-Repare que o e-mail é um campo único e usuários com e-mails duplicados não serão persistidos.
+> **Note:** The `email` field must be unique. Requests with duplicate email addresses will not be persisted.
 
-## 🛠️ Como fazer login?
+### User Login
 
-Você pode fazer isso efetuando uma requisição post para:
+Send a `POST` request to:
 
-```
+```http
 POST http://localhost:8000/public/login
 ```
 
-Com os seguintes dados:
+Request body:
 
-
-```
+```json
 {
   "email": "vinicios@alura.com.br",
-  "senha":"123456"
+  "senha": "123456"
 }
 ```
 
-Você vai receber um token no seguinte formato:
+Successful responses return an access token and user payload:
 
-```
+```json
 {
-   "access_token": "<ACCESS_TOKEN>",
-   "user": { ... dados do usuário ... }
+  "access_token": "<ACCESS_TOKEN>",
+  "user": { "...user data..." }
 }
 ```
 
-## Autenticar próximas requests?
+### Authenticating Requests
 
-E então, adicionar este mesmo token ao header das próximas requisições:
+Include the returned token in the `Authorization` header for protected endpoints:
 
-```
+```http
 Authorization: Bearer <ACCESS_TOKEN>
 ```
