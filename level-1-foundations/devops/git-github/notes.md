@@ -212,3 +212,74 @@
 | **Main Integration Flow** | `feature` → `develop` → `release` → `main` | Direct integration to `main` (with short-lived branches) |
 | **Critical Production Fixes** | Dedicated `hotfix` branch merged into `main` & `develop` | Fast fix integrated directly into `main` with test coverage |
 | **Testing & Automation** | Heavy validation on `release` branches | Automated tests run continuously on every change to `main` |
+
+## 3. Conflicts, Issues, and Pull Requests
+
+### 3.1 Handling Merge Conflicts
+* **When a Merge Conflict Happens:**
+  * Occurs when two branches or local and remote histories modify overlapping lines of the same file (or create incompatible changes) and Git cannot auto-merge them during `git pull` or `git merge`.
+  * Trying `git push` when the remote branch has newer commits is rejected until you pull and integrate those remote updates locally.
+* **Reading Conflict Markers in VS Code:**
+  * Conflicting files are highlighted in VS Code (e.g., `src/server.js`) and contain conflict markers:
+    * `<<<<<<< HEAD` (Current Change): Your local changes.
+    * `=======`: Divider separating local and incoming changes.
+    * `>>>>>>> <commit-hash>` (Incoming Change): Changes coming from the remote branch or merged branch.
+* **Resolution Options & Workflow:**
+  1. Choose how to resolve the block—accept current change, accept incoming change, accept both, or edit manually—and make sure no marker lines (`<<<`, `===`, `>>>`) remain.
+  2. Stage the resolved file:
+     ```bash
+     git add .
+     ```
+  3. Finalize the merge commit (Git can open the editor with a pre-filled merge message; save and exit to confirm it):
+     ```bash
+     git commit
+     ```
+  4. Push the resolved history to the remote repository:
+     ```bash
+     git push origin main
+     ```
+
+### 3.2 Organizing Work with GitHub Issues
+* **Purpose of Issues:**
+  * Help structure and track project tasks—such as new features, bug fixes, documentation, and environment setup—with clear context and history.
+* **Creating an Issue (`Issues → New Issue`):**
+  * **Title (`Add a title`):** Short summary of the task (e.g., `"alteração de rota"` in AllBooks).
+  * **Description (`Add a description`):** Context, expected changes, and details such as acceptance criteria that define when the task is complete.
+  * **Assignees:** Assigns who is responsible for working on the issue.
+  * **Labels:** Categorizes the issue (such as bug, feature, documentation, or a custom label like `"Modificação"` with custom color and description).
+  * **Submission & ID (`#`):** Submitting creates the issue with a unique `#<number>` identifier.
+* **Discussion & Documentation via Comments:**
+  * Team members can ask questions, clarify requirements, and keep decision context documented directly in the issue thread.
+
+### 3.3 Creating & Merging a Pull Request (PR)
+* **Resolving an Issue in an Isolated Branch:**
+  * Create and switch to a dedicated branch from the terminal (e.g., `altera-rota`):
+    ```bash
+    git checkout -b altera-rota
+    ```
+  * Apply the requested change in code (such as updating `/registrar` to `/cadastrar` in `publicRoutes.js`), stage, commit, and push the branch to `origin`:
+    ```bash
+    git status
+    git add .
+    git commit -m "Altera rota"
+    git push origin altera-rota
+    ```
+* **What a Pull Request Is:**
+  * A request on GitHub to merge changes from a compare branch (e.g., `altera-rota`) into a base branch (e.g., `main` or `master`), enabling code review, discussion, and conflict checks before integration.
+* **Opening, Linking & Merging a Pull Request:**
+  1. Go to **Pull requests → New pull request** (or click **Compare & pull request** after pushing), select **base** (`main` / `master`) and **compare** (`altera-rota`), and verify there are no conflicts (`Able to merge`).
+  2. Fill in the title, description, **Assignees**, **Labels** (e.g., `Modificação`), and **Reviewers** if collaborating with others.
+  3. Link the PR to an issue in the description using closing keywords like `fix #<issue-number>` (e.g., `fix #1`), so merging the PR automatically closes that issue.
+  4. Click **Create pull request**, complete review/comments if needed, click **Merge pull request → Confirm merge**, and optionally click **Delete branch** to clean up the merged branch on GitHub.
+
+### 3.4 Issue and Pull Request Templates
+* **Why Templates Help:**
+  * Standardize the information contributors provide when opening Issues or Pull Requests so context, reproduction steps, and testing details are consistent across the repository.
+* **Issue Templates (`.github/ISSUE_TEMPLATE/`):**
+  1. Create a `.github` folder at the repository root (if it does not already exist) and an `ISSUE_TEMPLATE` subfolder inside it.
+  2. Add Markdown files for specific issue types (e.g., `bug_report.md`, `feature_request.md`) with clear sections and instructions such as problem description, steps to reproduce, expected vs. actual behavior, screenshots, and additional context.
+  3. Include frontmatter metadata (`name`, `about`) at the top of the template file (with proper line breaks in YAML frontmatter).
+* **Pull Request Templates (`.github/PULL_REQUEST_TEMPLATE/`):**
+  1. Inside `.github`, create a `PULL_REQUEST_TEMPLATE` subfolder and add Markdown file(s) such as `pull_request_template.md`.
+  2. Include structured sections like description, related issue reference, proposed changes, test steps, and screenshots.
+  3. Use closing keywords like `Fixes #123` or `Resolves #456` (alongside `fix #<number>`) in the PR description to automatically link and close the referenced issue when merged.
