@@ -9,14 +9,17 @@ on:
 
 jobs:
   tests:
-
     runs-on: ubuntu-latest
 
+    defaults:
+      run:
+        working-directory: level-1-foundations/devops/git-github/project
+
     steps:
-    - uses: actions/checkout@v4
-    - name: Use Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: 26.
-    - run: npm install
-    - run: npm test
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
