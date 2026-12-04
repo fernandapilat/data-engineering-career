@@ -283,3 +283,38 @@
   1. Inside `.github`, create a `PULL_REQUEST_TEMPLATE` subfolder and add Markdown file(s) such as `pull_request_template.md`.
   2. Include structured sections like description, related issue reference, proposed changes, test steps, and screenshots.
   3. Use closing keywords like `Fixes #123` or `Resolves #456` (alongside `fix #<number>`) in the PR description to automatically link and close the referenced issue when merged.
+
+## 4. Continuous Integration with GitHub Actions
+
+### 4.1 Configuring a GitHub Actions Workflow
+* **What Continuous Integration (CI) Does:**
+  * Automates checks (such as running `npm test`) whenever code is integrated or targeted at a main branch, reducing the risk of human error or breaking existing functionality.
+* **Creating a Node.js Workflow (`Actions → Node.js → Configure`):**
+  * Saved in `.github/workflows/workflow-ci.yml` (keeping the `.yml` extension).
+  * **Structure & Key Fields:**
+    * `name`: Human-readable name for the workflow (e.g., `Workflow de Integração Contínua`).
+    * `on`: Triggers that start the workflow (such as `push` or `pull_request` events targeting specific branches like `main`, `master`, or `develop`).
+    * `jobs`: Groups of tasks to execute, each with a job ID/name, runner environment (`runs-on: ubuntu-latest`), and sequential `steps`.
+    * `steps`: Individual actions (`uses: actions/checkout@v3`, `uses: actions/setup-node@v3` with `node-version`) and shell commands (`run: npm install`, `run: npm test`).
+* **Matching Your Local Environment:**
+  * Check your local Node.js version with `node --version` and align `node-version` in the workflow with your project's target version (and adjust branch names like `main` vs. `master` to match your repository).
+
+### 4.2 Testing a GitHub Actions Workflow via Pull Request
+* **Triggering & Validating CI on a PR:**
+  * Create a feature/fix branch locally (e.g., `git checkout -b altera-server`), apply the change (such as updating the `console.log` text in `server.js`), verify branch/status (`git status`, `git branch`), commit (`git add .`, `git commit -m "Altera o server"`), and push (`git push origin altera-server`).
+  * Open a Pull Request targeting the base branch (`main` or `master`) from the new branch (`altera-server`), which triggers the configured CI workflow.
+* **Checking Workflow Execution & Merging:**
+  * Inspect execution progress and logs via **details** on the PR (note that test suites can take longer as a project grows).
+  * A green check (`✓`) indicates the CI checks passed, allowing you to merge the PR (**Merge pull request → Confirm merge**) and clean up the branch (**Delete branch**).
+* **CI/CD Context & Next Step (Branch Protection):**
+  * Pairing Continuous Integration (CI) with Continuous Delivery (CD) helps keep production code reliable.
+  * Because direct pushes/changes to the main branch could still bypass checks if left unrestricted, branch protection rules are the natural next step to enforce workflow checks before merging.
+
+### 4.3 Protecting the Main Branch
+* **Why Branch Protection Matters:**
+  * Keeps the main branch (`main` or `master`) reserved for tested, production-ready code by blocking direct commits/pushes and forcing changes through Pull Requests where reviews and CI checks can run.
+* **Configuring a Branch Protection Rule (`Settings → Branches → Add branch protection rule`):**
+  1. Open the repository on GitHub and go to **Settings → Branches**.
+  2. Click **Add branch protection rule** and set **Branch name pattern** to the target branch name (e.g., `main`—or `master` if that is your primary branch).
+  3. Enable **Require a pull request before merging** (and optionally uncheck **Require approvals** when working solo or testing initially).
+  4. Click **Create** to save the protection rule.
