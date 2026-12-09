@@ -8,7 +8,6 @@ Welcome to my central repository for Data Engineering Projects and Notes. This r
 
 Below is the repository structure along with a breakdown of what you will find inside each directory:
 
-
 ```text
 data-engineering-career/
 └── level-1-foundations/
@@ -19,6 +18,7 @@ data-engineering-career/
     │   └── terraform/
     ├── databases/
     ├── devops/
+    │   └── git-github/
     ├── governance/
     └── pipelines/
         ├── airflow/
@@ -35,6 +35,7 @@ data-engineering-career/
 | **`architecture/foundations/`** | Data Engineering Foundations | Core concepts covering the role of the data engineer, the data lifecycle, and data cleaning principles. |
 | **`architecture/modern-architectures/`** | Modern Data Architectures | End-to-end architectural patterns (Minishop case study), covering OLTP vs. OLAP systems, dimensional modeling, Data Warehouses, Data Lakes, Lakehouses, ETL workflows, semantic layers, and governance. |
 | **`cloud/terraform/`** | Infrastructure as Code | Notes, configurations, and practical examples for provisioning cloud and data resources using Terraform. |
+| **`devops/git-github/`** | Version Control & CI/CD |	Study notes and hands-on practice with the AllBooks API project, covering Git workflows, branching, conflict resolution, Issues, Pull Requests, GitHub Actions CI, branch protection rules, and Dependabot automation.
 | **`pipelines/dbt/`** | Data Transformation | End-to-end dbt project implementation, SQL transformation models, documentation, and schema configurations. |
 | **`pipelines/airflow/`** | Pipeline Orchestration | Notes and practical summaries on Apache Airflow, covering core concepts like DAGs, operators, tasks, schedulers, and execution flows. |
 
