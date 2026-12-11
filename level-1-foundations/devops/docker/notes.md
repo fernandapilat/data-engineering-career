@@ -63,3 +63,89 @@
 * **Kernel Compatibility & Running Linux Containers on Windows:**
   * Because containers share the host kernel, container OS type must match the available kernel (Linux containers require a Linux kernel; Windows containers require a Windows kernel).
   * On Windows, running Linux containers relies on a lightweight virtual machine / hypervisor layer (such as WSL) to provide a Linux kernel.
+
+### 1.5 Docker LibContainer and RunC
+* **Historical Context:**
+  * Emerged during an important transition phase in Docker's runtime architecture to provide greater control and flexibility over system resource management.
+  * Integrated Linux kernel primitives—`cgroups` and `namespaces`—more directly and modularly to isolate containers and limit resource usage.
+* **How LibContainer Works:**
+  * Abstracted low-level system resource handling so container management became more standardized and less reliant on direct kernel patches or modifications.
+  * Acted as a bridge between native Linux kernel features and higher-level container management, delegating tasks such as memory allocation, CPU control, and namespace organization.
+  * Its modular design improved resilience and scalability when sharing host resources across isolated processes.
+* **Transition to RunC & OCI Standardization:**
+  * As container technologies matured, the push for a standardized runtime aligned with the **Open Container Initiative (OCI)** drove the evolution from LibContainer to **runc**.
+  * **runc** serves as a lightweight command-line tool that runs containers according to OCI specifications, improving cross-platform interoperability and encouraging ecosystem-wide adoption of a shared runtime standard.
+* **Practical CLI Example:**
+  * Starting a container with a given ID via `runc`:
+    ```bash
+    runc run my-container-id
+    ```
+* **Impact on Standardization:**
+  * Provided a native, standardized container execution layer that helped developers and DevOps engineers achieve consistent, reliable behavior across tools and production environments.
+
+
+![alt text](architecture-docker.png)
+
+## 2. Commands and Lifecycle
+
+### 2.1 Working with Containers
+* **Module Overview:**
+  * Focuses on practical container workflows: core Docker CLI commands, container lifecycle states, and container management.
+* **Topics Covered Ahead:**
+  * Running interactive containers versus background (detached) containers.
+  * Inspecting containers and reading container logs.
+  * Working with **Docker Hub** as the main image registry, understanding images and tags, and applying them in practice.
+
+### 2.2 Container Lifecycle
+* **Main Process & Ephemeral Nature:**
+  * A container runs a main process—if that process exits or dies, the container stops.
+  * Processes can run continuously (such as web servers or long-running apps) or exit after completing a single task (such as a short-lived script or `"Hello World"` output).
+* **Container States:**
+  * **`created`:** Filesystem, network setup, and container resources are provisioned, but the main process has not started yet (`docker create`).
+  * **`running`:** The container is active and its main process is executing (`docker run`, or starting a created/stopped container).
+  * **`paused`:** The container's main process is temporarily frozen/suspended on the host.
+  * **`restarting`:** The container is restarting automatically based on its configured restart policy after exiting.
+  * **`exited`:** The main process has finished; the container remains on disk in a stopped state until removed.
+  * **`dead`:** A rare state where container removal was attempted but could not complete cleanly, typically due to an external issue.
+* **`docker create` vs. `docker run`:**
+  * `docker create` provisions the container without starting its main process.
+  * `docker run` combines creating the container and starting its main process.
+* **Removing Containers (`docker rm`):**
+  * Stopped containers persist until explicitly deleted, making removal (`docker rm`) a standard part of managing the container lifecycle.
+
+### 2.3 Basic Docker CLI Commands
+* **How the Docker CLI Works:**
+  * Command-line interface used in the terminal to send requests to the Docker Daemon, which performs the requested operations and returns output to the terminal.
+* **Command Structure:**
+  * Follows the pattern `docker <object> <action>` (for example, `container` or `image` as the target object, and `ls` as the action to list).
+* **Common Listing & Terminal Commands:**
+  * `docker container ls`: Lists currently running containers.
+  * `docker container ls -a`: Lists all containers, including stopped or exited ones (showing ID, image, command, creation time, and status such as `exited`).
+  * `docker image ls`: Lists local Docker images.
+  * `clear`: Clears the terminal screen.
+* **What Happens During `docker run hello-world`:**
+  1. Checks if the `hello-world` image already exists locally.
+  2. Pulls the image from the default registry (Docker Hub) if it is not found locally.
+  3. Creates and starts a container from the image, running its main process (`"Hello from Docker"`).
+  4. Stops the container once the main process finishes, leaving it in an `exited` state until removed.
+
+### 2.4 Managing Containers I & II
+* **Creating & Naming Containers:**
+  * `docker create <image_name>` / `docker create nginx` (or `docker container create`): Provisions the container structure (filesystem, network config, `namespaces`, and `cgroups`) from a base image in `created` state without starting the main process (pulls the image if not local, assigns a random name if omitted).
+  * `docker create --name alura nginx`: Creates a container with a custom name (`--name`).
+  * `docker run <image_name>` / `docker run --name container-run nginx`: Combines `docker create` and `docker start` in a single step, attaching to foreground output/logs (`Ctrl+C` stops the process and exits).
+* **Inspecting & Listing Containers:**
+  * `docker ps` / `docker container ls`: Lists running containers.
+  * `docker ps -a` / `docker container ls -a` / `--all`: Lists all containers, including `created` and `exited` ones.
+  * `docker info`: Shows daemon and container status counts (running, paused, stopped).
+* **Controlling Container Execution:**
+  * `docker start <container_id|name>`: Starts an existing `created` or stopped container and activates its main process while keeping its configuration (`docker start` does not create a new container).
+  * `docker pause <container_id|name>`: Keeps the main process in memory on the host while freezing/suspending its execution without CPU allocation.
+  * `docker unpause <container_id|name>`: Thaws/resumes a paused process without stopping it or starting a new process.
+  * `docker stop <container_id|name>`: Sends a stop signal to terminate the main process cleanly (allowing the app to close connections and save state), moving the container to `exited`.
+  * `docker restart <container_id|name>`: Stops and starts the existing main process without recreating the container (useful when an app hangs or for testing behavior).
+* **Removing Containers:**
+  * `docker rm <container_id|name>` (or `docker container rm`): Removes stopped/exited containers from the host without deleting the underlying base image; accepts multiple IDs or names separated by spaces.
+  * `docker rm -f <container_id|name>`: Forces removal of a running container, though stopping first (`docker stop` then `docker rm`) is preferred.
+* **Ephemeral Mindset:**
+  * Treat containers as disposable rather than permanent servers—replace failed containers, recreate to update images, and spin up additional instances to scale (especially in cloud and Kubernetes environments).
