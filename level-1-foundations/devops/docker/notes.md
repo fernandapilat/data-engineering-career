@@ -149,3 +149,70 @@
   * `docker rm -f <container_id|name>`: Forces removal of a running container, though stopping first (`docker stop` then `docker rm`) is preferred.
 * **Ephemeral Mindset:**
   * Treat containers as disposable rather than permanent servers—replace failed containers, recreate to update images, and spin up additional instances to scale (especially in cloud and Kubernetes environments).
+
+## 3. Basic Dockerfile and Instructions
+
+### 3.1 Introduction to Creating Custom Images
+* **Module Overview:**
+  * Covers building custom container images using a `Dockerfile`, learning core instructions, and distinguishing `CMD` from `ENTRYPOINT`.
+* **Configuration, Optimization & Publishing:**
+  * Using environment variables inside a `Dockerfile`, managing ports, building custom images, and leveraging build cache.
+  * Best practices including multi-stage builds for image optimization and using `.dockerignore`.
+  * Publishing custom images to container registries and containerizing an application end to end.
+
+### 3.2 Anatomy of a Dockerfile
+* **What a `Dockerfile` Is:**
+  * A plain-text build specification containing an ordered sequence of `INSTRUCTION arguments` lines used to build a custom Docker image.
+  * Each instruction executed during a build generally creates a new layer in the resulting image.
+* **General Syntax & Conventions:**
+  * Follows `INSTRUCTION arguments` (for example, `COPY requirements.txt .`).
+  * Docker recommends uppercase instructions to distinguish instructions from arguments clearly, even though lowercase is technically recognized.
+* **Core Example Instructions:**
+  * `FROM python:3.12`: Sets the base image for the build.
+  * `WORKDIR /app`: Sets the working directory inside the container for subsequent instructions.
+  * `COPY requirements.txt .` / `COPY . .`: Copies files from the build context into the container filesystem.
+  * `RUN pip install -r requirements.txt`: Executes build-time commands inside the container (such as installing dependencies).
+  * `EXPOSE 8000`: Documents the port the container will listen on at runtime.
+  * `CMD ["python", "app.py"]`: Defines the default command executed when a container starts from the image.
+* **Building & Running:**
+  * `docker build` reads the `Dockerfile` and builds the image layers, which can then be used to run or start containers (`docker run`, `docker start`).
+
+  ### 3.3 `CMD` vs. `ENTRYPOINT`
+* **`CMD` (Default Command / Arguments):**
+  * Defines the default command (or default arguments when paired with `ENTRYPOINT`) executed when a container starts via `docker run`.
+  * Only the last `CMD` instruction in a `Dockerfile` takes effect.
+  * Supports two forms: **exec form** (valid JSON array, e.g., `CMD ["python", "app.py"]`) and **shell form** (plain string command, e.g., `CMD python app.py`).
+  * Can be overridden at runtime by passing a command after the image name in `docker run` (for example, `docker run -d python` overrides the default command).
+* **`ENTRYPOINT` (Container Main Executable):**
+  * Configures the main executable of the container, also supporting **exec form** (e.g., `ENTRYPOINT ["python", "app.py"]`) and **shell form** (e.g., `ENTRYPOINT python app.py`).
+  * In exec form, arguments passed to `docker run` (or provided via `CMD`) are appended to the `ENTRYPOINT` executable.
+* **Combining `ENTRYPOINT` and `CMD`:**
+  * Setting `ENTRYPOINT ["python"]` and `CMD ["app.py"]` runs `python app.py` by default while allowing `CMD` arguments to be replaced at runtime when `docker run` supplies different arguments.
+
+### 3.4 Core Dockerfile Instructions I
+* **`FROM` (Base Image):**
+  * Starts a build stage by specifying the base image (and optional tag, such as `FROM python:3.12`); defaults to the `latest` tag if omitted.
+  * Multiple `FROM` instructions can appear in a multi-stage build (covered later in the course).
+* **`RUN` (Build-Time Commands):**
+  * Runs commands during image build and creates a new layer.
+  * **Shell form:** `RUN apk update && apk add curl` (supports shell operators and variable expansion).
+  * **Exec form:** `RUN ["apk", "add", "curl"]` (JSON array that executes the binary directly without a shell).
+* **`COPY` vs. `ADD` (Adding Files & Directories):**
+  * `COPY <src> <dest>` (e.g., `COPY app.py /app/app.py`): Copies local build-context files or directories into the image filesystem, automatically creating missing destination directories.
+  * `ADD <src> <dest>`: Similar to `COPY`, but also extracts compressed `.tar` archives automatically into the destination and can fetch remote files from a URL (e.g., `ADD archive.tar.gz /app/`, `ADD https://example.com/file.txt /app/file.txt`).
+* **`WORKDIR` (Working Directory):**
+  * Sets the working directory (creating it automatically if absent) for subsequent instructions such as `COPY` and `RUN`, avoiding repetitive `cd` commands or manual directory creation (e.g., `WORKDIR /app`).
+
+### 3.5 `CMD` vs. `ENTRYPOINT` in Practice
+* **Building & Running a Custom Image with `CMD`:**
+  * Using `FROM python:3.12-alpine`, `WORKDIR /app`, `COPY app.py .`, and `CMD ["python", "app.py"]`:
+  * `docker build -t app-py .` builds the image from the build context (`.`) and tags it as `app-py` (`:latest` by default).
+  * `docker images` lists local images.
+  * `docker run app-py` runs `python app.py`, prints the output, and exits (`docker ps -a` shows the exited container).
+* **Overriding `CMD` at Runtime:**
+  * Adding a second script (`app2.py`) and rebuilding (`docker build -t app-py .`) adds a new layer for the new file.
+  * Running `docker run app-py python app2.py` overrides the default `CMD` (`python app.py`) to run `python app2.py` instead.
+* **Using `ENTRYPOINT` with `CMD` Defaults:**
+  * Configuring `ENTRYPOINT ["python"]` and `CMD ["app.py"]` (`docker build -t app-entrypoint .`) fixes `python` as the executable and concatenates arguments passed to `docker run`.
+  * `docker run --name app1 app-entrypoint:latest` runs `python app.py`.
+  * `docker run --name app2 app-entrypoint:latest app2.py` keeps the `ENTRYPOINT` (`python`) and replaces only the `CMD` argument with `app2.py` (`python app2.py`).
