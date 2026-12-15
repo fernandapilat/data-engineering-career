@@ -216,3 +216,38 @@
   * Configuring `ENTRYPOINT ["python"]` and `CMD ["app.py"]` (`docker build -t app-entrypoint .`) fixes `python` as the executable and concatenates arguments passed to `docker run`.
   * `docker run --name app1 app-entrypoint:latest` runs `python app.py`.
   * `docker run --name app2 app-entrypoint:latest app2.py` keeps the `ENTRYPOINT` (`python`) and replaces only the `CMD` argument with `app2.py` (`python app2.py`).
+
+### 3.6 Docker Image Layers & Build Cache
+* **How Layers Work:**
+  * During `docker build`, Docker stacks multiple layers into a final image, where instructions such as `FROM`, `COPY`, and `RUN` create new layers.
+  * Each build step records filesystem changes (for example, copying files or installing packages) into a separate layer; combining all layers forms the complete image.
+  * Modifying a file or instruction invalidates only that layer and subsequent dependent layers, leaving earlier unchanged layers intact.
+
+  ![alt text](layers.png)
+
+* **Key Benefits:**
+  * **Build cache efficiency:** Unchanged layers are reused from cache instead of rebuilt, speeding up builds and reducing resource usage.
+  * **Versioning & distribution:** Each layer has a unique identity, making image comparisons, change tracking, and sharing across registries straightforward.
+* **Cache Optimization Best Practices:**
+  * Place less volatile instructions (such as base images and dependency installations) near the top of the `Dockerfile` so downstream layers can be cached and reused when earlier steps stay the same.
+  * Avoid commands that mutate state or produce unpredictable output unnecessarily, as they trigger cache misses and extra rebuilds—especially helpful for faster local iteration and CI/CD pipelines.
+
+  ## 4. Persistence and Volumes
+
+### 4.1 Introduction to Persistence and Volumes
+* **Module Overview:**
+  * Covers data persistence and Docker volumes, including the container writable layer, volume types, and creating/managing volumes.
+* **Data Sharing, Backup & Practical Application:**
+  * Sharing data across containers, backing up and restoring Docker volumes, and best practices for persistent data.
+  * Hands-on practice running an application with a persistent database.
+
+### 4.2 Creating and Managing Volumes I
+* **Volume Management Commands:**
+  * `docker volume create <volume_name>`: Creates a named Docker volume.
+  * `docker volume ls`: Lists existing Docker volumes.
+  * `docker volume inspect <volume_name>`: Displays detailed metadata in JSON format, including `Driver`, `Mountpoint` (such as `/var/lib/docker/volumes/<name>/_data`), `Name`, and `Scope`.
+  * `docker volume rm <volume_name>`: Deletes a Docker volume.
+* **Mounting with `--mount` in `docker run`:**
+  * **Named volume (`type=volume`):** `docker run --mount type=volume,src=<volume_name>,dst=<container_path>` maps a managed Docker volume to a path inside the container.
+  * **Bind mount (`type=bind`):** `docker run --mount type=bind,src=<host_path>,dst=<container_path>` maps a specific host directory/path into the container.
+  * **Temporary memory mount (`type=tmpfs`):** `docker run --mount type=tmpfs,dst=<container_path>` writes data directly to host memory (no source path) and is discarded when the container stops rather than persisted on disk.
