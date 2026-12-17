@@ -330,3 +330,57 @@
 * **Benefits & Trade-Offs:**
   * **Benefits:** Simplifies multi-container volume sharing, reproduces the source mount layout without manual duplication, and speeds up local development/testing workflows.
   * **Trade-offs:** Increases coupling between containers because the target container relies on the source container's volume definition, and requires evaluating scalability and data isolation needs in production environments.
+
+## 5. Docker Networks and Communication
+
+### 5.1 Container Networking Concepts
+* **Docker Networks Overview:**
+  * Mechanisms that enable communication between containers, with external networks, and with the host machine.
+  * Containers on the same network can communicate by default, whereas containers on different networks are isolated from one another.
+* **Network Isolation & Port Publishing:**
+  * Built on Linux kernel **network namespaces**, giving each container its own isolated IP address, network interface, routing table, and firewall rules.
+  * By default, containers are not reachable from outside the network; publishing ports with `-p` configures NAT rules that forward host port traffic to the container port.
+* **Default `bridge` Network & Outbound Access:**
+  * Docker automatically creates a default `bridge` network and attaches containers to it unless another network is specified.
+  * If the host has internet access, containers on the default `bridge` can make outbound connections automatically (for example, `docker run --rm -ti busybox ping -c1 docker.com`).
+* **Custom Networks vs. Default `bridge`:**
+  * Containers on the default `bridge` can communicate via IP address, but lack built-in DNS name resolution by container name.
+  * User-defined custom networks (such as `docker network create -d bridge my-net`) provide stronger isolation, finer control, and internal DNS resolution so containers can reach each other by container name/hostname (`docker run --network=my-net -it busybox`).
+
+### 5.2 Network Driver Types
+* **`bridge` Driver:**
+  * Default driver when creating a network (`docker network create` without `-d` or with `-d bridge`) and used by Docker's default bridge network.
+  * Assigns container IPs within the bridge network; Docker recommends custom `bridge` networks over the default `bridge` for better isolation and built-in DNS resolution by container name.
+* **`host` Driver:**
+  * Removes network isolation between the container and the host machine so the container uses the host's network stack directly.
+  * Exposed services listen directly on the host's network interface without NAT or `-p` port mapping (for example, accessing a service directly on `localhost` if the host port is open).
+* **`none` Driver:**
+  * Completely disables networking for the container (no IP address or external/container network communication).
+  * Useful for testing offline behavior or running isolated tasks that do not need network access.
+* **`overlay` Driver:**
+  * Creates a distributed network across multiple Docker hosts/nodes so containers on different hosts can communicate with one another.
+
+### 5.3 Network Troubleshooting
+* **Systematic Troubleshooting Approach:**
+  * Diagnose network issues logically by categorizing the failure into **ingress** (cannot reach the container), **egress** (container cannot reach external networks/Internet), or **container-to-container** communication.
+* **Ingress Issues (Inbound Access):**
+  * Containers are isolated externally by default unless ports are published (for example, with `-p`).
+  * Verify that the port is published, mapped to the port the application listens on, bound to all interfaces rather than restricted to `127.0.0.1` (`localhost`) when external access is expected, and allowed by host/network firewall rules.
+* **Egress Issues (Outbound / Internet Access):**
+  * Outbound connectivity works by default when the host has access; if it fails, check whether the container has an IP address, gateway, and valid default route/routing table.
+  * Test connectivity using both IP addresses and hostnames to separate DNS resolution failures from general routing or firewall/iptables issues on the host.
+* **Container-to-Container Issues:**
+  * Containers communicate only when attached to the same network, as separate networks are isolated by default.
+  * Inspect networks (`docker network ls` / `docker network inspect`) to confirm shared network membership, subnet, gateway, and connected containers, and avoid altering Docker's automatic firewall/network rules unless necessary and thoroughly understood.
+
+  ### 5.4 Container-to-Container Communication
+* **Listing & Creating Networks:**
+  * `docker network ls` shows existing networks and built-in drivers (`bridge`, `host`, `null`/`none`).
+  * `docker network create minha-rede` creates a custom network using the `bridge` driver by default when `-d` is omitted.
+* **Building Test Images (`app:1.0` & `app:2.0`):**
+  * Using `FROM nginx:1.29`, `COPY index.html /usr/share/nginx/html`, and `RUN apt update && apt install iputils-ping -y`, building `app:1.0` (`docker build -t app:1.0 .`) and rebuilding after updating `index.html` as `app:2.0` (`docker build -t app:2.0 .`) creates two images serving distinct responses.
+* **Communication & DNS Behavior on the Default `bridge` Network:**
+  * Running two containers on the default network (`docker run --name container1 -d app:1.0` and `docker run --name container2 -d app:2.0`) allows them to communicate using `container2`'s assigned IP address (checked via `docker container inspect container2`, e.g., `ping <ip>` and `curl <ip>` inside `docker exec -it container1 bash`).
+  * Attempting to reach `container2` by container name (`ping container2`) fails on the default `bridge` network because automatic DNS name resolution by container name is not provided there (unlike custom networks).
+* **Cleanup:**
+  * Remove the test containers with `docker rm -f container1 container2`.
