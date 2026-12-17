@@ -232,7 +232,7 @@
   * Place less volatile instructions (such as base images and dependency installations) near the top of the `Dockerfile` so downstream layers can be cached and reused when earlier steps stay the same.
   * Avoid commands that mutate state or produce unpredictable output unnecessarily, as they trigger cache misses and extra rebuilds—especially helpful for faster local iteration and CI/CD pipelines.
 
-  ## 4. Persistence and Volumes
+## 4. Persistence and Volumes
 
 ### 4.1 Introduction to Persistence and Volumes
 * **Module Overview:**
@@ -251,3 +251,136 @@
   * **Named volume (`type=volume`):** `docker run --mount type=volume,src=<volume_name>,dst=<container_path>` maps a managed Docker volume to a path inside the container.
   * **Bind mount (`type=bind`):** `docker run --mount type=bind,src=<host_path>,dst=<container_path>` maps a specific host directory/path into the container.
   * **Temporary memory mount (`type=tmpfs`):** `docker run --mount type=tmpfs,dst=<container_path>` writes data directly to host memory (no source path) and is discarded when the container stops rather than persisted on disk.
+
+### 4.3 Volume / Mount Types
+* **Mount Concept:**
+  * Maps a resource from the host machine (such as a directory or file) to a path inside the container.
+  * Regardless of the mount type, the container sees a standard path/file in its filesystem; the difference lies in how the mapping is managed and stored internally.
+* **Named Volumes (`type=volume`):**
+  * Managed by Docker on the host filesystem (typically under a Docker-managed path), handling permissions, isolation, and mapping automatically.
+  * Decoupled from the container lifecycle: removing a container does not delete the volume or its data.
+  * Ideal for persisting application data and databases.
+* **Bind Mounts (`type=bind`):**
+  * Managed by the user by mapping a specific host path directly to a container path.
+  * Changes (creations, edits, deletions) sync in real time in both directions between the host directory and the container path.
+  * Great for local development when seeing live code/file changes inside a running container is needed.
+* **Temporary Memory Mounts (`type=tmpfs`):**
+  * Stored directly in host memory rather than on disk, and discarded when the container stops.
+  * Suited for high-performance use cases such as caches, temporary files, or short-lived sensitive data.
+
+### 4.4 Understanding the Container Writable Layer
+* **Container Writable Layer:**
+  * A Docker image consists of immutable, read-only layers; when a container starts, Docker adds a thin writable layer on top of them.
+  * Changes written to this layer exist while the container runs, and are lost when the container is removed (or when ephemeral/non-persisted state is discarded).
+  * Each container gets its own writable layer, allowing multiple containers from the same base image to maintain independent state and data.
+* **Why Volumes Matter:**
+  * Volumes are standalone Docker objects (host directories managed by Docker) separate from the container's writable layer.
+  * Delegating persistent data to volumes decouples data from the container lifecycle: removing a container leaves the volume intact until explicitly removed, and volumes can be mounted/shared across multiple containers.
+
+### 4.5 Best Practices for Persistent Data
+* **Use Volumes for All Persistent Data:**
+  * Containers are designed to be ephemeral and can be stopped or removed at any time without losing critical data; store persistent data in volumes rather than the container writable layer.
+* **Prefer Named Volumes Over Bind Mounts:**
+  * Bind mounts tie containers to specific host directory paths, reducing portability and causing inconsistencies across environments; reserve bind mounts mainly for local development and use Docker-managed named volumes in production.
+* **Keep Persistent Data Out of Images:**
+  * Images should contain only application code and dependencies, keeping runtime or database data external in volumes.
+* **Do Not Manually Modify Docker's Internal Volume Directory:**
+  * Avoid manually editing files inside Docker's managed host storage path (such as `/var/lib/docker/volumes/...`), as direct changes can cause conflicts or errors.
+* **Apply the Principle of Least Privilege:**
+  * Grant only the permissions required (for example, mount read-only when a container only needs to read files, and allow write access only where needed).
+* **Clean Up Unused Volumes & Use Temporary Mounts Appropriately:**
+  * Remove unused Docker-managed volumes so they do not waste disk space after containers exit, and use `tmpfs` (temporary memory mounts) for short-lived/cache/ephemeral data that should not persist on disk.
+* **Plan Regular Backups:**
+  * Docker does not provide built-in automatic backups, so maintain an explicit backup strategy (such as temporary backup containers or dedicated tools) to protect important data against corruption or disk issues.
+
+### 4.6 Creating and Managing Volumes II
+* **Creating, Listing & Inspecting a Named Volume:**
+  * `docker volume create nginx-volume` creates a named local volume (Docker auto-creates it if omitted on `docker run`).
+  * `docker volume ls` lists existing volumes and their drivers (such as `local`).
+  * `docker volume inspect nginx-volume` shows metadata including creation date, `Driver`, `Scope`, and `Mountpoint` on the host.
+* **Running a Container with a Named Volume (`--mount`):**
+  * `docker run -d --name web --mount type=volume,src=nginx-volume,dst=/dados-persistidos nginx` runs `nginx:latest` detached (`-d`) with `nginx-volume` mounted at `/dados-persistidos` (defaulting to read-write mode; can also be configured read-only).
+  * `docker container inspect web` confirms the `Mounts` configuration, source path, destination path, and access mode.
+* **Testing Persistence vs. Ephemeral Writable Layer:**
+  * Enter the running container shell with `docker exec -it web bash`.
+  * Writing files inside `/dados-persistidos` (for example, `teste.txt`) persists data in the volume.
+  * Writing files outside mounted paths (for example, `/dados-nao-persistidos/teste2.txt`) writes to the container's writable layer.
+* **Lifecycle Verification After Container Removal:**
+  * Stopping and removing the container (`docker stop web` and `docker rm web`) deletes its writable layer, removing unmounted directories such as `/dados-nao-persistidos`.
+  * Recreating the container with `docker run -d --name web --mount type=volume,src=nginx-volume,dst=/dados-persistidos nginx` and inspecting `/dados-persistidos` via `docker exec -it web bash` confirms `/dados-persistidos/teste.txt` remains intact.
+
+### 4.7 Practical Application with a Persistent Database
+* **Application & `Dockerfile` Setup:**
+  * A Flask application uses SQLite (`DB_PATH` read from environment variables, defaulting to `data/app.db`) and initializes the `items` table on requests.
+  * The `Dockerfile` uses `python:3.11-slim`, sets `WORKDIR /app`, installs dependencies from `requirements.txt` (`RUN pip install --no-cache-dir -r requirements.txt`), copies `app.py`, creates `/data`, sets `ENV DB_PATH=/data/app.db`, exposes port `3000`, and runs `CMD ["python", "app.py"]`.
+* **Running Without Volumes (Data Loss on Container Removal):**
+  * Build the image (`docker build -t app:1.0 .`) and run `docker run -d -p 80:3000 --name app app:1.0`.
+  * Data written to `/data/app.db` resides in the container's writable layer; removing the container (`docker rm -f app`) and starting a new one loses the stored items.
+* **Persisting & Sharing Data with a Named Volume:**
+  * Create a volume (`docker volume create app-volume`) and mount it at `/data`: `docker run --name app -d -p 80:3000 --mount type=volume,src=app-volume,dst=/data/ app:1.0`.
+  * Recreating `app` with the same volume mount preserves the SQLite database items across container replacements.
+  * A second container can reuse the same volume configuration via `--volumes-from`: `docker run -d -p 8080:3000 --name app2 --volumes-from app app:1.0`.
+* **Lab Cleanup:**
+  * Remove containers (`docker rm -f app app2`), remove the volume (`docker volume rm app-volume`), and remove the image (`docker image rm app:1.0`).
+
+### 4.8 Sharing Volumes with `--volumes-from`
+* **How `--volumes-from` Works:**
+  * Mounts all volume configurations defined on an existing source container into a new container without manually re-specifying each mount (for example, `docker run -d --name app_backup --volumes-from app imagem_backup`).
+  * Allows complementary containers (such as a backup job or sidecar/helper container) to access the same persistent data, even if the original container is stopped or removed.
+* **Benefits & Trade-Offs:**
+  * **Benefits:** Simplifies multi-container volume sharing, reproduces the source mount layout without manual duplication, and speeds up local development/testing workflows.
+  * **Trade-offs:** Increases coupling between containers because the target container relies on the source container's volume definition, and requires evaluating scalability and data isolation needs in production environments.
+
+## 5. Docker Networks and Communication
+
+### 5.1 Container Networking Concepts
+* **Docker Networks Overview:**
+  * Mechanisms that enable communication between containers, with external networks, and with the host machine.
+  * Containers on the same network can communicate by default, whereas containers on different networks are isolated from one another.
+* **Network Isolation & Port Publishing:**
+  * Built on Linux kernel **network namespaces**, giving each container its own isolated IP address, network interface, routing table, and firewall rules.
+  * By default, containers are not reachable from outside the network; publishing ports with `-p` configures NAT rules that forward host port traffic to the container port.
+* **Default `bridge` Network & Outbound Access:**
+  * Docker automatically creates a default `bridge` network and attaches containers to it unless another network is specified.
+  * If the host has internet access, containers on the default `bridge` can make outbound connections automatically (for example, `docker run --rm -ti busybox ping -c1 docker.com`).
+* **Custom Networks vs. Default `bridge`:**
+  * Containers on the default `bridge` can communicate via IP address, but lack built-in DNS name resolution by container name.
+  * User-defined custom networks (such as `docker network create -d bridge my-net`) provide stronger isolation, finer control, and internal DNS resolution so containers can reach each other by container name/hostname (`docker run --network=my-net -it busybox`).
+
+### 5.2 Network Driver Types
+* **`bridge` Driver:**
+  * Default driver when creating a network (`docker network create` without `-d` or with `-d bridge`) and used by Docker's default bridge network.
+  * Assigns container IPs within the bridge network; Docker recommends custom `bridge` networks over the default `bridge` for better isolation and built-in DNS resolution by container name.
+* **`host` Driver:**
+  * Removes network isolation between the container and the host machine so the container uses the host's network stack directly.
+  * Exposed services listen directly on the host's network interface without NAT or `-p` port mapping (for example, accessing a service directly on `localhost` if the host port is open).
+* **`none` Driver:**
+  * Completely disables networking for the container (no IP address or external/container network communication).
+  * Useful for testing offline behavior or running isolated tasks that do not need network access.
+* **`overlay` Driver:**
+  * Creates a distributed network across multiple Docker hosts/nodes so containers on different hosts can communicate with one another.
+
+### 5.3 Network Troubleshooting
+* **Systematic Troubleshooting Approach:**
+  * Diagnose network issues logically by categorizing the failure into **ingress** (cannot reach the container), **egress** (container cannot reach external networks/Internet), or **container-to-container** communication.
+* **Ingress Issues (Inbound Access):**
+  * Containers are isolated externally by default unless ports are published (for example, with `-p`).
+  * Verify that the port is published, mapped to the port the application listens on, bound to all interfaces rather than restricted to `127.0.0.1` (`localhost`) when external access is expected, and allowed by host/network firewall rules.
+* **Egress Issues (Outbound / Internet Access):**
+  * Outbound connectivity works by default when the host has access; if it fails, check whether the container has an IP address, gateway, and valid default route/routing table.
+  * Test connectivity using both IP addresses and hostnames to separate DNS resolution failures from general routing or firewall/iptables issues on the host.
+* **Container-to-Container Issues:**
+  * Containers communicate only when attached to the same network, as separate networks are isolated by default.
+  * Inspect networks (`docker network ls` / `docker network inspect`) to confirm shared network membership, subnet, gateway, and connected containers, and avoid altering Docker's automatic firewall/network rules unless necessary and thoroughly understood.
+
+  ### 5.4 Container-to-Container Communication
+* **Listing & Creating Networks:**
+  * `docker network ls` shows existing networks and built-in drivers (`bridge`, `host`, `null`/`none`).
+  * `docker network create minha-rede` creates a custom network using the `bridge` driver by default when `-d` is omitted.
+* **Building Test Images (`app:1.0` & `app:2.0`):**
+  * Using `FROM nginx:1.29`, `COPY index.html /usr/share/nginx/html`, and `RUN apt update && apt install iputils-ping -y`, building `app:1.0` (`docker build -t app:1.0 .`) and rebuilding after updating `index.html` as `app:2.0` (`docker build -t app:2.0 .`) creates two images serving distinct responses.
+* **Communication & DNS Behavior on the Default `bridge` Network:**
+  * Running two containers on the default network (`docker run --name container1 -d app:1.0` and `docker run --name container2 -d app:2.0`) allows them to communicate using `container2`'s assigned IP address (checked via `docker container inspect container2`, e.g., `ping <ip>` and `curl <ip>` inside `docker exec -it container1 bash`).
+  * Attempting to reach `container2` by container name (`ping container2`) fails on the default `bridge` network because automatic DNS name resolution by container name is not provided there (unlike custom networks).
+* **Cleanup:**
+  * Remove the test containers with `docker rm -f container1 container2`.
