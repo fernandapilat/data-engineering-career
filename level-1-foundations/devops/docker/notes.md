@@ -384,3 +384,28 @@
   * Attempting to reach `container2` by container name (`ping container2`) fails on the default `bridge` network because automatic DNS name resolution by container name is not provided there (unlike custom networks).
 * **Cleanup:**
   * Remove the test containers with `docker rm -f container1 container2`.
+
+### 5.5 Port Mapping I
+* **Port Publishing vs. `EXPOSE`:**
+  * Containers do not expose ports externally by default; publishing ports with `-p` creates host-to-container network rules (TCP by default, or UDP when specified).
+  * `EXPOSE` in a `Dockerfile` only documents ports for Docker/users and does not publish them on its own.
+* **Publishing Patterns (`-p` and `-P`):**
+  * All host interfaces: `docker run -p 8080:80 minha-imagem` (reachable via `localhost:8080` and the host's private IP, e.g., `ipconfig getifaddr en0` on macOS).
+  * Loopback-only binding (safer): `docker run -d --name app -p 127.0.0.1:8080:80 nginx` (blocks external/LAN IP access).
+  * Multiple ports: `docker run -d --name app -p 8080:80 -p 443:80 nginx`.
+  * Port ranges (matching host and container ranges): `docker run -d --name app2 -p 3000-3002:3000-3002 nginx`.
+  * Automatic publishing of exposed ports: `docker run -d --name app-nginx -P nginx` (maps each `EXPOSE`d port to an ephemeral host port, verified with `docker ps`).
+* **Cleanup:**
+  * Remove lab containers with `docker rm -f app-nginx app app2` and verify with `docker ps -a`.
+
+### 5.6 Internal DNS in Docker
+* **How Embedded DNS Works:**
+  * User-defined networks created with `docker network create` spin up an embedded DNS server that tracks container names on that network.
+  * Containers attached to a custom network get `/etc/resolv.conf` configured to point to Docker's internal DNS resolver, mapping hostnames to dynamically assigned container IPs.
+* **Benefits & Practical Use Cases:**
+  * Eliminates hardcoding container IPs that can change across restarts or recreations.
+  * Simplifies multi-container setups, microservices, and Docker Compose stacks where service names act as DNS aliases.
+  * Reduces manual networking configuration as registrations are maintained automatically.
+* **Caveats & Limitations:**
+  * Automatic name resolution by container name applies only to custom networks; the default `bridge` network does not provide embedded DNS resolution.
+  * Integrating containers with broader enterprise/external DNS infrastructures may require additional configuration or complementary tooling.
