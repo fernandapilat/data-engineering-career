@@ -140,3 +140,102 @@ Se estamos aqui para entender mais sobre como isso funciona, estamos no lugar ce
   * *Advantages:* Simplicity and backward compatibility with legacy applications built before IAM and bucket policies became standard.
   * *Limitations:* Error-prone and hard to manage at scale (large numbers of buckets/objects), and static/less flexible than condition-based IAM/bucket policies.
   * **Recommendation:** Use **IAM and bucket policies** for new implementations; reserve ACLs for legacy/backward-compatibility scenarios.
+
+  ## 3. Managed Database (Amazon RDS)
+
+### 3.1 What is RDS and Why Use a Managed Database
+* **Business Context (DataRetail):**
+  * With raw CSV files now stored in **Amazon S3**, DataRetail's analysts need to query structured data (sales, customers, products) using **SQL**.
+  * S3 is ideal for storing files (similar to an enterprise-grade cloud drive), whereas querying requires a dedicated database engine (**PostgreSQL**, **MySQL**, **SQLite**, etc.) fed by the S3 data.
+* **Relational Databases Basics:**
+  * Data is organized in a strict **tabular format** (each column holds a single data type—e.g., dates under a date column, customer names under a name column), unlike matrix-style spreadsheets in Excel.
+  * Tables connect to one another using **Primary Keys** and **Foreign Keys**—unique identifier columns present in both tables (such as a sequential/random `customer_id` or a unique national ID like CPF).
+* **What Amazon RDS Is:**
+  * **Amazon RDS (Relational Database Service)** is AWS's managed service for creating and operating relational databases in the cloud.
+  * **Why Managed?** Without RDS, teams would have to provision servers, install the database engine, configure security, manage backups, apply version upgrades, and monitor infrastructure—typically requiring a dedicated DBA.
+  * With **RDS**, AWS handles the underlying infrastructure and operational overhead, letting you focus solely on the database schema and the data inside it.
+
+### 3.2 Provisioning Our RDS (MySQL or PostgreSQL)
+* **Business Context & Login:**
+  * With CSV files already stored in S3, DataRetail analysts need a reliable database to store structured data (customers, products, sales) and run SQL queries.
+  * Access the AWS Management Console as the **Root user** (account owner) using email, password, and MFA (**Google Authenticator**).
+  * **Root vs. IAM Users (Preview):** While the root user owns everything, **IAM users** are created to grant scoped access to teammates (e.g., an analyst connecting from Power BI) using an account ID, username, and password.
+* **Creating the Database:**
+  * Search for **RDS** (labeled **Aurora and RDS** in the console) and click **Create database**.
+  * Choose **Easy create** for a streamlined setup.
+  * **Engine:** Select **MySQL** (chosen over PostgreSQL and SQL Server for beginner simplicity).
+  * **Template / Free Tier:** Select **Free tier** (1 GB RAM, 20 GB storage). *Cost note:* Even on the free tier setup shown, the instance incurs a small hourly cost (~$0.02/hour), consuming account credits—always delete resources after completing the course.
+* **Identifiers & Credentials:**
+  * **DB Instance Identifier:** `database_project`
+  * **Master Username:** `admin`
+  * **Credentials Management:** Choose **Self managed** to define your own password (meeting AWS password length and character restrictions) rather than using AWS Secrets Manager/auto-generation.
+  * Skip optional EC2 connectivity adjustments for now and click **Create database**.
+* **Provisioning & Behind the Scenes:**
+  * Creation takes roughly 5 minutes (status transitions from *Creating* to a green success banner).
+  * Behind the scenes, AWS automatically configures backup networks, database security, automated backups, and the underlying infrastructure/architecture.
+
+### 3.3 Connecting and Loading Data
+* **Preparing the RDS Instance:**
+  * Confirm the instance status is **Available** before changing settings.
+  * In RDS -> select the database -> **Modify** -> expand **Additional connectivity configuration** -> enable **Publicly accessible** (keep port `3306`), then confirm with **Continue** and modify the instance.
+* **Security Group Inbound Rules:**
+  * Open the associated EC2 security group from the DB details page -> **Inbound rules** -> **Edit inbound rules**.
+  * Add a **MySQL/Aurora** rule (`TCP`, port `3306`). The course uses open source (`0.0.0.0/0`) for quick testing, though restricting to your specific IP is safer in real environments.
+* **MySQL Workbench Setup & Connection:**
+  * Install **MySQL Workbench** (Linux/macOS/Windows as applicable) and copy the RDS instance **Endpoint** (`*.rds.amazonaws.com`).
+  * Create a new connection (`AWS Data Retail`), set **Hostname** to the endpoint, **Port** to `3306`, **Username** to `admin`, store the master password in the vault, test the connection (ignore version warnings if prompted), and open the SQL editor.
+* **Creating Database & Tables:**
+
+```sql
+CREATE DATABASE dataretail;
+USE dataretail;
+-- Alternative if name collision occurs: awsdataretail
+
+CREATE TABLE clientes (
+    cliente_id INT PRIMARY KEY,
+    nome VARCHAR(100),
+    cidade VARCHAR(100),
+    data_cadastro DATE
+);
+
+CREATE TABLE produtos (
+    produto_id INT PRIMARY KEY,
+    produto VARCHAR(100),
+    categoria VARCHAR(100),
+    preco DECIMAL(10,2)
+);
+
+CREATE TABLE vendas (
+    venda_id INT PRIMARY KEY,
+    cliente_id INT,
+    produto_id INT,
+    quantidade INT,
+    data_venda DATE
+);
+```
+
+* **mporting CSV Data & Validating:**
+  * Right-click each table (clientes, produtos, vendas) in Schemas (refresh if needed) -> Table Data Import Wizard -> select the matching CSV -> map to the existing table -> finish.
+  * Verify row loads with:
+
+```sql
+SELECT * FROM clientes;
+SELECT * FROM produtos;
+SELECT * FROM vendas;
+```
+
+### 3.4 Going Deeper: Configuring an RDS Instance for Public Access
+* **What Public Access Means:**
+  * Setting an RDS instance to **Publicly accessible** allows applications and clients outside the private cloud network (e.g., MySQL Workbench) to connect directly over the Internet using its endpoint.
+  * Useful for testing, development, and external integrations not restricted to an internal network.
+* **How It Works:**
+  * Changing the setting in the AWS Console (**Modify** instance) assigns a **public IP address** to the RDS instance.
+  * Requires matching **Security Group** inbound rules to allow traffic on the database port (e.g., port `3306` for MySQL) from authorized sources.
+* **Security Implications & Risks:**
+  * **External Exposure:** A public IP with open ports makes the database a target for scans and attacks. Restrict inbound rules to a specific set of trusted IP addresses.
+  * **Security Group Rules (`0.0.0.0/0`):** Allowing all IPs simplifies initial testing but compromises security in production. Always prefer specific IP ranges.
+  * **Continuous Monitoring:** Publicly exposed instances require active tracking of connections and traffic using tools like **Amazon CloudWatch** to detect anomalies and respond quickly to incidents.
+* **Best Practices & Safer Alternatives:**
+  * **VPNs:** Create a secure encrypted tunnel between internal environments and the cloud instead of exposing the database directly to the Internet.
+  * **Bastion Hosts:** Use an intermediary jump machine as a controlled gateway to reach private RDS instances.
+  * **Granular Security Groups:** Even when public access is enabled, strictly limit inbound rules to the exact IP ranges of authorized clients.
