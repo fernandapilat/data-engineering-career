@@ -1,6 +1,6 @@
 # Data Engineering: Cloud Computing for Data Engineering
 
-## Module 1: Cloud Fundamentals and Project Architecture
+## 1. Cloud Fundamentals and Project Architecture
 
 ### 1.1 Presentation
 * **Instructor & Context:**
@@ -67,3 +67,76 @@ Se estamos aqui para entender mais sobre como isso funciona, estamos no lugar ce
   * **Docker:** Used to containerize and run the data processing application—building an image integrated with AWS to read CSVs from S3, process the data, and insert it into RDS.
   * **Amazon CloudWatch:** Monitors AWS resources, usage metrics, alerts, and cost tracking.
 
+## 2. Object Storage (Amazon S3)
+
+### 2.1 Creating Our First S3 Bucket
+* **Business Context (DataRetail):**
+  * CSV files are currently scattered across local folders, making access and organization difficult.
+  * **Goal:** Centralize and securely store these files in **Amazon S3** as the foundation of the cloud data architecture.
+* **What Amazon S3 Is:**
+  * Object storage service designed to store and retrieve any amount of data from anywhere.
+  * Every object (file/folder) in S3 lives inside a **bucket**; navigate to **Search** -> **S3** -> **Create bucket** in the AWS Console.
+* **Bucket Configuration Choices:**
+  * **AWS Region:** Where data is physically stored (e.g., *US East (N. Virginia)* or *South America (São Paulo)*). Impacts latency; *N. Virginia* is widely used and fine for these labs.
+  * **Bucket Type:**
+    * **General purpose** (selected/recommended): Standard access patterns, supports mixing storage classes, and suits most use cases including data storage and streaming.
+    * **Directory:** Recommended for low-latency use cases, restricted to the *S3 Express* storage class.
+  * **Bucket Naming:** Use lowercase letters separated by hyphens (e.g., `dados-data-retail-<your-name>`).
+* **Security, Versioning & Defaults:**
+  * **Object Ownership:** Left disabled for now.
+  * **Block Public Access:** Keep **all public access blocked** as the default best practice to prevent unauthorized external access (especially in study environments).
+  * **Bucket Versioning:** Keeps multiple versions of the same object (similar to *time travel* in Snowflake). Left **disabled** to avoid extra storage consumption.
+  * **Tags & Encryption:** Tags are optional and skipped; default encryption and advanced settings are kept as-is for now.
+* **Exploring the Created Bucket:**
+  * Inside the bucket view, key tabs include **Objects** (upload files/view metadata), **Properties**, **Permissions** (critical for access control later), and **Metrics** (bucket size/volume and total object count).
+
+### 2.2 Data Upload and Organization
+* **Data Lake Concept:**
+  * Centralizing scattered CSV files (sales, customers, and products) into S3 marks the first step toward building a **data lake**—a centralized repository for storing large volumes of data for downstream access and analytics.
+* **Directory Structure (Prefixes):**
+  * Top-level separation created inside the bucket:
+    * `raw/` — stores original, unprocessed incoming files.
+    * `processed/` — reserved for cleaned and transformed data produced later in the pipeline.
+  * Subdirectories created inside `raw/`:
+    * `raw/vendas/` (sales CSV)
+    * `raw/clientes/` (customers CSV)
+    * `raw/produtos/` (products CSV)
+* **Uploading Files in the AWS Console:**
+  * Navigate into the target prefix (e.g., `raw/vendas/`), click **Upload** -> **Add files** (or drag and drop), select the local CSV file, and confirm with **Upload**.
+  * Recommended navigation: use the bucket breadcrumb path at the top (e.g., `dados-data-retail-<name>` -> `raw/`) rather than the browser's Back button.
+* **Key Concept: S3 Doesn't Have Real Folders:**
+  * Unlike a local Windows filesystem, Amazon S3 is **flat object storage** and has no true folders.
+  * What the console displays as "folders" are actually **prefixes/routes** (key name separators) used to logically organize objects and make them easier to reference later from databases or tables.
+* **Verification & Monitoring:**
+  * Uploaded objects appear inside their respective prefixes, and bucket **Metrics** and management stats update over time as more data is added.
+
+  ### 2.3 S3 Permissions and Access Control
+* **Why Access Control Matters:**
+  * Data breaches happen both from external attacks and from misconfigured permissions exposing sensitive files (such as customer records or payment data) publicly on the internet.
+  * Defense in depth combines account-level authentication (like **MFA** via Google Authenticator) with resource-level authorization on buckets and objects.
+* **Bucket Permissions Tab in the AWS Console:**
+  * Navigate to the bucket (`dados-data-retail-<name>`) -> **Permissions**.
+  * **Block Public Access:** Primary safeguard against public exposure via ACLs, bucket policies, or access points. Keeping all four block settings enabled is the default recommendation for data lakes and study environments.
+  * **Bucket Policies:** JSON-based permission documents defining allowed or denied actions on the bucket (covered more deeply with **IAM**).
+  * **ACLs (Access Control Lists):** Legacy AWS access control mechanism; still present, though IAM policies and Block Public Access are preferred for modern management.
+* **Bucket ARN:**
+  * Uniquely identifies the bucket across AWS: `arn:aws:s3:::dados-dataretail-henrique` (replace with your own bucket name in practice).
+
+### 2.4 Going Deeper: Access Control Lists (ACLs) in AWS S3
+* **Fundamentals of ACLs:**
+  * A legacy Amazon S3 access control mechanism that maps identities (an AWS account, group, or user) to specific permissions on buckets and objects.
+  * Allows granting selective access to specific files without writing broader policies.
+* **How ACLs Work:**
+  * Can be applied at both the **bucket level** and the **object level** for granular control.
+  * Core permissions include:
+    * **Read:** View object contents or list objects in a bucket.
+    * **Write:** Modify or delete contents.
+  * Requires careful configuration so rules do not conflict or become overly permissive.
+* **ACLs vs. Bucket Policies & IAM:**
+  * **Scope:** Bucket policies and IAM support complex conditions, variables, and rules beyond what ACLs can express.
+  * **Management:** IAM centralizes identity and permission management across the account, reducing the need to maintain rules scattered across individual objects.
+  * **Granularity:** ACLs remain useful for targeting a small set of specific objects, though they require extra care to avoid overlapping rules.
+* **Advantages & Limitations:**
+  * *Advantages:* Simplicity and backward compatibility with legacy applications built before IAM and bucket policies became standard.
+  * *Limitations:* Error-prone and hard to manage at scale (large numbers of buckets/objects), and static/less flexible than condition-based IAM/bucket policies.
+  * **Recommendation:** Use **IAM and bucket policies** for new implementations; reserve ACLs for legacy/backward-compatibility scenarios.
