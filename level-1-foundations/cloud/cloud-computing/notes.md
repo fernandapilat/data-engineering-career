@@ -141,7 +141,7 @@ Se estamos aqui para entender mais sobre como isso funciona, estamos no lugar ce
   * *Limitations:* Error-prone and hard to manage at scale (large numbers of buckets/objects), and static/less flexible than condition-based IAM/bucket policies.
   * **Recommendation:** Use **IAM and bucket policies** for new implementations; reserve ACLs for legacy/backward-compatibility scenarios.
 
-  ## 3. Managed Database (Amazon RDS)
+## 3. Managed Database (Amazon RDS)
 
 ### 3.1 What is RDS and Why Use a Managed Database
 * **Business Context (DataRetail):**
@@ -239,3 +239,80 @@ SELECT * FROM vendas;
   * **VPNs:** Create a secure encrypted tunnel between internal environments and the cloud instead of exposing the database directly to the Internet.
   * **Bastion Hosts:** Use an intermediary jump machine as a controlled gateway to reach private RDS instances.
   * **Granular Security Groups:** Even when public access is enabled, strictly limit inbound rules to the exact IP ranges of authorized clients.
+
+## 4. Security and IAM
+
+### 4.1 Understanding IAM Users, Roles, and Policies
+
+- **IAM (Identity and Access Management)** controls authentication and authorization across AWS accounts—defining who can access resources and which actions they can perform (analogous to badges, turnstiles, and security guards in physical offices, or workspace permissions in Power BI Service).
+- **Core IAM elements:**
+  - **Users:** Represent a human or system identity with specific permissions (e.g., Data Engineer restricted to S3, Data Analyst restricted to read-only MySQL/RDS queries, Root/Admin with full account control).
+  - **Policies:** JSON/rule documents that define allowed or denied actions on specific AWS resources (e.g., reading S3 objects or creating RDS instances).
+  - **Roles:** Temporary permission sets assumed by services, instances, or applications (e.g., an app or AWS service accessing S3) rather than long-term human credentials.
+- **Classic IAM vs. IAM Identity Center:** IAM Identity Center offers broader centralized/multi-account capabilities (with some paid features), while standard IAM is the foundational console service used here for Users, Roles, and Policies.
+- **Console navigation & security baseline:**
+  - Search for **IAM** in the AWS top search bar and open the classic IAM console.
+  - Left sidebar includes **Users**, **Roles**, and **Policies**.
+  - Check initial security recommendations: keep **MFA** enabled on the `root` user, avoid unnecessary active access keys, and apply least privilege when setting up **Data Retail**'s IAM.
+
+## 4. Security and IAM
+
+### 4.2 Creating a Custom Policy for S3 and RDS
+
+- **Creation order:** Policies can be created before or after IAM users; creating them first makes assignment cleaner when provisioning users or teams (and can be updated later).
+- **Console workflow:** In **IAM -> Policies -> Create policy**, you can use the **Visual editor** or switch to **JSON** (commonly preferred in teams for sharing and version control).
+- **JSON policy structure:**
+  - `Version`: Policy language version (`"2012-10-17"`).
+  - `Statement`: Array of rule objects containing `Effect` (`Allow` or `Deny`), `Action` (operations), and `Resource` (target ARNs or wildcard `*`).
+- **Custom policy example (`Data Retail S3 RDS Access`):**
+```json
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "s3:ListBucket",
+            "s3:GetObject",
+            "s3:PutObject"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "rds:DescribeDBInstances"
+          ],
+          "Resource": "*"
+        }
+      ]
+    }
+```
+- **Naming & filtering tips:**
+  - Policy names/descriptions must follow AWS character rules (avoid unsupported characters such as tildes).
+  - AI assistants can help draft or review JSON policies, though you should still scope `Resource` ARNs to specific buckets/instances in production rather than `"*"` (least privilege).
+  - After creation, filter the Policies list by **Customer managed** to locate `Data Retail S3 RDS Access` before attaching it to a user or role.
+
+### 4.3 Creating an IAM User and Applying Permissions
+
+- **Creating a user:** In **IAM -> Users -> Create user**, enter a descriptive name (e.g., `data-engineer` / `engenheiro de dados`), then proceed to permissions.
+- **Attaching policies:**
+  - You can add users to a group (recommended best practice at scale, e.g., a Data Engineers group), copy existing permissions, or attach policies directly.
+  - For a single user flow, filter policies from **All types** to **Customer managed**, select `Data Retail S3 RDS Access`, review details/password settings, and create the user.
+- **Security & management practices:**
+  - Avoid using the `root` account for routine tasks; work through scoped IAM users or roles instead.
+  - Review user details after creation (creation timestamp, attached permissions, access activity, group membership) and manage credentials/access keys carefully—avoid sharing passwords or secrets.
+  - Similar permission scoping exists across platforms (e.g., SharePoint), though no control eliminates human-sharing risks completely.
+
+### 4.4 To Learn More: IAM Roles
+
+- **Concept:** IAM roles are identities not tied to a single user. Instead, they provide a set of permissions that can be temporarily assumed by AWS services, applications, or users in specific situations—generating short-lived, scoped credentials rather than permanent ones.
+- **Common scenarios:**
+  - **EC2 accessing S3:** Instead of storing static access keys on an instance, EC2 assumes a role to read and write objects in S3.
+  - **Cross-account & service-to-service access:** Enables dynamic interactions between AWS services or across different AWS accounts.
+  - **Distributed applications:** Different components use the **assume role** flow to receive time-limited permissions only while executing specific tasks.
+- **Benefits & considerations:**
+  - **Enhanced security:** Temporary credentials reduce exposure risk because they expire quickly.
+  - **Less credential management:** Eliminates distributing, storing, and rotating static access keys.
+  - **Access flexibility:** Multiple services and applications share a consistent authentication mechanism without dedicated IAM users for every case.
+  - **Regular review:** Misconfigured roles can cause access issues; review attached policies regularly to enforce the **principle of least privilege**.
