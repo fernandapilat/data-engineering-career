@@ -15,6 +15,7 @@ data-engineering-career/
     │   ├── foundations
     │   └── modern-architectures
     ├── cloud/
+    │   ├── cloud-computing-aws/
     │   └── terraform/
     ├── databases/
     ├── devops/
@@ -35,6 +36,7 @@ data-engineering-career/
 | :--- | :--- | :--- |
 | **`architecture/foundations/`** | Data Engineering Foundations | Core concepts covering the role of the data engineer, the data lifecycle, and data cleaning principles. |
 | **`architecture/modern-architectures/`** | Modern Data Architectures | End-to-end architectural patterns (Minishop case study), covering OLTP vs. OLAP systems, dimensional modeling, Data Warehouses, Data Lakes, Lakehouses, ETL workflows, semantic layers, and governance. |
+| **`cloud/cloud-computing-aws/`** | Cloud Computing (AWS) |	Course notes covering cloud fundamentals, S3 storage and permissions, managed RDS databases, IAM security, Docker containers/Adminer, and Billing, Budgets, Cost Explorer, and CloudWatch monitoring.
 | **`cloud/terraform/`** | Infrastructure as Code | Notes, configurations, and practical examples for provisioning cloud and data resources using Terraform. |
 | **`devops/docker/`** | Containerization |	Study notes and hands-on labs covering Docker images, containers, persistence/volumes, networking, DNS, and port mapping.
 | **`devops/git-github/`** | Version Control & CI/CD |	Study notes and hands-on practice with the AllBooks API project, covering Git workflows, branching, conflict resolution, Issues, Pull Requests, GitHub Actions CI, branch protection rules, and Dependabot automation.
