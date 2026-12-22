@@ -316,3 +316,122 @@ SELECT * FROM vendas;
   - **Less credential management:** Eliminates distributing, storing, and rotating static access keys.
   - **Access flexibility:** Multiple services and applications share a consistent authentication mechanism without dedicated IAM users for every case.
   - **Regular review:** Misconfigured roles can cause access issues; review attached policies regularly to enforce the **principle of least privilege**.
+
+## 5. Containers and Processing with Docker
+
+### 5.1 What Docker Is and Why It Is Essential in Cloud
+
+- **Why containers matter:** Solves the *"works on my machine"* problem across local, test, and production environments where OS differences, Python versions, libraries, or network setups cause drift.
+- **Containers vs. images:**
+  - **Image:** Packaged blueprint containing the application, runtime, dependencies, and configuration (analogous to a standardized shipping container with furniture already fitted).
+  - **Container:** Running instance created from an image, isolated yet portable across machines.
+- **Docker:** Platform for building, shipping, and running containers; widely used for microservices, ephemeral test databases, and data processing jobs connecting to S3, RDS, and IAM.
+- **Core cloud benefits:**
+  - **Portability:** Run identically on a laptop, on-premises server, or cloud instance.
+  - **Standardization:** Keep dev, staging, and production environments consistent.
+  - **Scalability:** Replicate identical workloads quickly as processing demand grows.
+
+### 5.2 Running Our First Application with Docker
+
+- **Installation:** Download and install **Docker Desktop** from `docker.com` (choose the appropriate version for Mac, Windows, or Linux, such as AMD64) and restart the computer to finalize setup.
+- **Verifying installation:**
+  - `docker --version` checks that Docker is installed and prints the active version (e.g., `Docker version 28.5.1`).
+- **Docker Desktop interface:** Provides a visual dashboard to inspect **Containers**, **Images**, **Kubernetes**, and other resources—useful for running isolated environments like a PostgreSQL database across different machines without manual local setup.
+- **Running the first container:**
+  - `docker run hello-world` tests the installation by pulling the `hello-world` image from Docker Hub and executing it.
+  - **What happens under the hood:**
+    1. The Docker client contacts the Docker daemon.
+    2. The Docker daemon pulls the `hello-world` image from Docker Hub.
+    3. The daemon creates a new container from that image and runs the executable.
+    4. Output (`Hello from Docker!`) is streamed back to the client terminal.
+- **Inspecting containers:**
+  - `docker ps -a` lists all containers created so far (both running and stopped), showing container ID, image name, command, creation time, status, ports, and auto-generated or custom names.
+  - Once an image (such as `hello-world` or `postgres:17.5`) is pulled, it stays cached locally and can be reused to launch multiple containers.
+
+### 5.3 Using Docker to Process DataRetail Data
+
+- **Adminer overview:** Lightweight browser-based database management tool run via Docker (referred to as Webminer/Adminer in the lecture), avoiding local client installations.
+- **Pulling and running the container:**
+  - In **Docker Desktop -> Images**, search for `adminer` and pull the image.
+  - Click **Run** (play icon) and configure:
+    - Container name: `dataretail-adminer` (referred to as `DataRetailAdminer`)
+    - Host port: `8080`
+  - Verify startup in container logs (`PHP ... Development Server (http://[::]:8080) started`) and open `http://localhost:8080` in the browser.
+  - Monitor or stop the running container under **Containers**.
+- **Connecting to the AWS RDS MySQL database:**
+  - System/Server: RDS endpoint (e.g., `database-dataretail.cuzkeo88svla.us-east-1.rds.amazonaws.com`)
+  - Username: `admin`
+  - Password: database password configured for the instance
+  - Database: `dataretail`
+- **Capabilities:** Inspect tables and sizes, run SQL operations, and create tables or views from any machine with container access.
+
+### 5.4 To Learn More: Docker Images — Layers and Cache
+
+- **Layered structure:** Docker images are built in stacked layers. Each `Dockerfile` instruction (`FROM`, `COPY`, `RUN`) creates a new layer on top of the previous one.
+- **Cache optimization:** Unchanged layers are reused from cache to avoid reprocessing and drastically speed up builds.
+  - **Best practice:** Copy dependency manifests and install packages *before* copying source code so frequent code edits do not invalidate the dependency-installation layer.
+- **Example `Dockerfile`:**
+
+```docker
+    FROM python:3.10
+    WORKDIR /app
+
+    # Install dependencies first
+    COPY requirements.txt .
+    RUN pip install -r requirements.txt
+
+    # Copy the rest of the source code
+    COPY . .
+
+    CMD ["python", "app.py"]
+
+```
+- **Multi-stage builds:** Use an intermediate stage to compile and test, copying only the final artifact into the production image—producing smaller, cleaner, and more secure images without unnecessary build dependencies.
+
+## 6. Monitoring and Costs
+
+### 6.1 Understanding Billing and Cost Explorer
+
+- **Why cost monitoring matters:** With services like S3, RDS, and containers running, tracking spend and usage trends helps prevent unexpected charges and catch anomalies early (e.g., sudden spikes caused by misconfigurations, wrong workloads, or leaked credentials).
+- **AWS Console overview:** On the main AWS Console home page, the **Cost and usage** widget shows remaining trial/free-tier days, available credits, total spend so far, and a service breakdown chart (in this setup, RDS accounts for the largest share, followed by networking/VPC and S3).
+- **Billing and Cost Management:**
+  - Accessed from the top-right account menu (**Billing and Cost Management**).
+  - Displays **Month-to-date** summary costs, free-tier/credit coverage, and a **Cost Breakdown** per service with descriptions.
+- **Cost Explorer:**
+  - Available in the left sidebar of Billing and Cost Management.
+  - Allows detailed root-cause analysis and month-over-month cost comparisons to see which services drive spend.
+- **Role in data engineering:** Deep billing management is often owned by Cloud Engineers, Network Engineers, or Finance teams, but Data Engineers should still monitor cost spikes when granted access—a jump from `$100` to `$1,500` in S3 is a strong signal to investigate.
+
+### 6.2 Creating Cost Alerts
+
+- **Why cost alerts matter:** Even when running few resources, automated alerts prevent billing surprises and help catch usage anomalies early (e.g., unexpected traffic or misconfigurations in applications or databases).
+- **Navigating to AWS Budgets:** Inside **Billing and Cost Management**, scroll to **Budgets and planning** and select **Budgets** (note: AWS Budgets is free for standard usage, charging only for action-enabled budgets beyond the free tier).
+- **Configuring a monthly budget:**
+  - Use the **simplified template** and choose a **Monthly** budget.
+  - Set a budget name (e.g., `Custos de Território` or any descriptive project name).
+  - Define the budgeted amount (e.g., `$10` USD).
+  - Add the recipient email address for notifications.
+- **Default alert thresholds:**
+  - **Actual spend reaches 85%** of the budget.
+  - **Actual spend reaches 100%** of the budget.
+  - **Forecasted spend reaches 100%** of the budget.
+- **Monitoring:** Once created, the **Budgets** dashboard tracks spend against the limit (e.g., `$2` spent out of `$10`, or `20%` used). When an `85%` alert arrives, jump into **Billing and Cost Management** to identify whether S3, RDS, or another service drove the increase and adjust accordingly.
+
+### 6.3 Monitoring Resources with CloudWatch
+
+- **What CloudWatch is for:** Beyond tracking costs, **Amazon CloudWatch** monitors the operational health and usage metrics of AWS resources and applications (e.g., memory, CPU, storage, and database behavior).
+- **Accessing CloudWatch:** Search for `CloudWatch` in the top AWS Console search bar and select **Monitoring resources and applications**.
+- **Exploring metrics:**
+  - In the left sidebar, go to **Metrics -> All metrics** to inspect billing, logs, S3, RDS, and general **Usage** metrics.
+  - Selecting **RDS -> View automatic dashboard** reveals key performance indicators such as average CPU utilization, database connections, storage usage, and memory.
+- **Why it matters:** Acts as a centralized health dashboard to test application performance and ensure resources are neither overloaded nor over-provisioned alongside Billing/Cost Explorer.
+- **Closing an AWS account (safety option):**
+  - If you want zero risk of unexpected charges after finishing studies, open the top-right account menu -> **Account** -> **Close Account**.
+  - Confirm by entering the Account ID (a closed account stops billing, and a new account can be created later if needed).
+
+### 6.4 To Learn More: Cost Variance Analysis in AWS
+
+- **Consumption behavior:** Service costs usually follow a predictable baseline; sharp fluctuations signal a change in usage patterns.
+- **Warning signs:** Sudden spikes can point to unintentional usage, misconfigurations, or security incidents such as leaked credentials—requiring comparison against historical baselines.
+- **Investigation workflow:** Use **Cost Explorer**, detailed **Billing and Cost Management** reports (segmented by service and period), and automated budget alerts to pinpoint anomalies.
+- **Risk reduction & optimization:** Root-cause analysis supports infrastructure tuning, policy reviews, and sustainable balance between performance and spend.
