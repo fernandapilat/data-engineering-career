@@ -128,3 +128,48 @@
 - **What `readlines()` gets right:** Splits the file by line breaks into a `list` of strings—index `0` is the header (`Nome do Item,Classificação do Produto,Valor em Reais (R$),Quantidade em Estoque,Nome da Loja,Data da Venda`) and index `1` is the first data row.
 - **Limitation:** Each element is still a plain `str` rather than parsed columns, so indexing `dados_csv[1][0]` returns `'L'` instead of `'Lápis de sobrancelha'`. Comma-separated delimiters are not automatically split into fields.
 - **Next step:** Use a dedicated CSV parser (such as Python's built-in `csv` module) to read rows and columns as structured records.
+
+### 2.3 Reading with `csv.reader`
+
+- **Why `csv.reader` replaces `readlines()`:** Python's built-in `csv` module splits fields according to a configurable `delimiter` (`,`, `;`, tab, etc.) instead of leaving each line as a single unparsed string.
+- **Iterable reader object:** `csv.reader(file, delimiter=',')` returns a `_csv.reader` iterator rather than materializing rows immediately, so iterating with `for row in spamreader:` yields one parsed row at a time.
+- **Collecting Company B data (`dados_empresaB.csv`):**
+  ```python
+  import csv
+
+  dados_csv = []
+  with open(path_csv, 'r') as file:
+      spamreader = csv.reader(file, delimiter=',')
+      for row in spamreader:
+          dados_csv.append(row)
+  ```
+- **Data representation & schema gap:** Produces a `list` of `list`s (e.g., `dados_csv[0]` is the header row and `dados_csv[0][0]` is `'Nome do Item'`), which differs from Company A's `list` of `dict`s (`dados_json`).
+- **Next step:** Normalize both datasets into a consistent structure (such as `list` of `dict`s via `csv.DictReader` or dictionary mapping) before reconciling column names and merging.
+
+### 2.4 Reading CSV with `DictReader`
+
+- **Why standardize on `list` of `dict`s:** Unifying both datasets into the same structure lets you reuse functions across Company A and Company B; field access by key (`dados_json[0]['Quantidade em Estoque']`) is clearer and less error-prone than positional indexing (`dados_csv[1][3]`).
+- **Loading Company B data (`dados_empresaB.csv`):**
+  ```python
+  import csv
+
+  dados_csv = []
+  with open(path_csv, 'r') as file:
+      spamreader = csv.DictReader(file, delimiter=',')
+      for row in spamreader:
+          dados_csv.append(row)
+  ```
+- **Resulting structure & remaining gap:** Each entry in `dados_csv` is now a `dict` matching the outer container of `dados_json`, though values remain strings (e.g., `'55.17'`, `'62'`) and column names still differ from Company A (`'Nome do Item'` vs. `'Nome do Produto'`, `'Classificação do Produto'` vs. `'Categoria do Produto'`, `'Valor em Reais (R$)'` vs. `'Preço do Produto (R$)'`, `'Nome da Loja'` vs. `'Filial'`, plus `'Data da Venda'`).
+- **Next step:** Inspect schemas and normalize column names and data types before merging the two sources.
+
+### 2.5 To Learn More: Data Structures
+
+- **Core Python structures for ETL:**
+  - `list` (`[]`): ordered, indexed, mutable sequence — useful for holding collections of records (e.g., `dados_json` or `dados_csv`).
+  - `dict` (`{key: value}`): key-value mapping — useful for named fields and nested JSON objects.
+  - `tuple` (`()`): immutable ordered sequence — handy for fixed records or schema definitions.
+  - `set` (`{}` / `set()`): unordered collection of unique values — helpful for deduplication or checking distinct keys/branches.
+  - `str`: text sequence — suitable for raw payloads, labels, and unparsed CSV/JSON tokens prior to casting.
+- **Format-to-structure mapping:**
+  - **CSV:** naturally maps to a `list` of `list`s (rows and positional columns), though `csv.DictReader` converts it into a `list` of `dict`s to match JSON.
+  - **JSON:** maps to nested `dict`s (objects) and `list`s (arrays).
