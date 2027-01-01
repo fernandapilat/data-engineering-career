@@ -173,3 +173,39 @@
 - **Format-to-structure mapping:**
   - **CSV:** naturally maps to a `list` of `list`s (rows and positional columns), though `csv.DictReader` converts it into a `list` of `dict`s to match JSON.
   - **JSON:** maps to nested `dict`s (objects) and `list`s (arrays).
+
+  ## 3. Transforming Data
+
+### 3.1 Comparing Fields
+
+- **Extracting column names:** Convert `.keys()` views into lists and check schema counts with `len()`:
+  ```python
+  nome_colunas_json = list(dados_json[0].keys())
+  nome_colunas_csv = list(dados_csv[0].keys())
+
+  print(len(nome_colunas_json))  # 5
+  print(len(nome_colunas_csv))   # 6
+  ```
+- **Field mapping & discrepancies:**
+  - `'Nome do Produto'` ↔ `'Nome do Item'`
+  - `'Categoria do Produto'` ↔ `'Classificação do Produto'`
+  - `'Preço do Produto (R$)'` ↔ `'Valor em Reais (R$)'`
+  - `'Quantidade em Estoque'` ↔ `'Quantidade em Estoque'`
+  - `'Filial'` ↔ `'Nome da Loja'`
+  - Extra column in CSV only: `'Data da Venda'`
+- **Governance & next step:** Align canonical column names with the BI/analytics team (consulting schema docs when meanings are ambiguous) before renaming keys and handling the missing `'Data da Venda'` field during merge.
+
+### 3.2 To Learn More: Python Dictionary Resources
+
+- **Core `dict` views:** Built-in methods return dynamic view objects (convertible to `list` when needed) and remain mutable for adding, updating, or removing keys:
+  - `.keys()`: view of keys (`dict_keys([...])`) — useful for schema checks and column comparisons.
+  - `.values()`: view of values (`dict_values([...])`) — useful for inspecting record payloads.
+  - `.items()`: view of `(key, value)` pairs (`dict_items([...])`) — useful for remapping keys or transforming fields during normalization.
+- **Quick reference:**
+  ```python
+  meu_dicionario = {"nome": "João", "idade": 25, "cidade": "Rio de Janeiro"}
+
+  chaves = list(meu_dicionario.keys())     # ['nome', 'idade', 'cidade']
+  valores = list(meu_dicionario.values())  # ['João', 25, 'Rio de Janeiro']
+  itens = list(meu_dicionario.items())     # [('nome', 'João'), ('idade', 25), ('cidade', 'Rio de Janeiro')]
+  ```
